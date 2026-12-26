@@ -31,7 +31,7 @@
     const game = core.GAMES[gameId];
     currentGameId = gameId;
     document.documentElement.dataset.game = gameId;
-    document.title = game.name + "随机一注";
+    document.title = "随手一注 · " + game.name;
     kickerEl.textContent = game.eyebrow;
     overlineEl.textContent = game.overline;
 
