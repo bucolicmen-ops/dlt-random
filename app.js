@@ -2,13 +2,55 @@
   "use strict";
 
   const core = window.DltCore;
+  const GAME_IDS = ["dlt", "ssq"];
   const numberEl = document.getElementById("number");
   const statusEl = document.getElementById("status");
   const redrawButton = document.getElementById("redraw");
   const basisContent = document.getElementById("basis-content");
+  const kickerEl = document.getElementById("kicker");
+  const overlineEl = document.getElementById("overline");
+  const tabs = Array.from(document.querySelectorAll(".game-tab"));
 
   let inFlight = false;
   let lastFetchAt = 0;
+  let currentGameId = readInitialGame();
+
+  function readInitialGame() {
+    const fromQuery = new URLSearchParams(window.location.search).get("game");
+    if (GAME_IDS.includes(fromQuery)) return fromQuery;
+    try {
+      const stored = window.localStorage.getItem("lottery-game");
+      if (GAME_IDS.includes(stored)) return stored;
+    } catch (error) {
+      // localStorage can be unavailable in private browsing.
+    }
+    return "dlt";
+  }
+
+  function updateGameMeta(gameId) {
+    const game = core.GAMES[gameId];
+    currentGameId = gameId;
+    document.documentElement.dataset.game = gameId;
+    document.title = game.name + "随机一注";
+    kickerEl.textContent = game.eyebrow;
+    overlineEl.textContent = game.overline;
+
+    tabs.forEach((tab) => {
+      const active = tab.dataset.game === gameId;
+      tab.setAttribute("aria-pressed", String(active));
+    });
+
+    try {
+      window.localStorage.setItem("lottery-game", gameId);
+    } catch (error) {
+      // localStorage can be unavailable in private browsing.
+    }
+
+    const url = new URL(window.location.href);
+    if (gameId === "dlt") url.searchParams.delete("game");
+    else url.searchParams.set("game", gameId);
+    window.history.replaceState(null, "", url);
+  }
 
   function setNumber(text, className) {
     numberEl.classList.remove("is-entering");
@@ -28,11 +70,15 @@
   function setBusy(busy) {
     inFlight = busy;
     redrawButton.disabled = busy;
+    tabs.forEach((tab) => {
+      tab.disabled = busy;
+    });
     redrawButton.textContent = busy ? "读取中…" : "再抽一注";
     numberEl.setAttribute("aria-busy", String(busy));
   }
 
   function renderTicket(result) {
+    const game = result.game;
     const frontText = result.ticket.front
       .map((number) => String(number).padStart(2, "0"))
       .join(" ");
@@ -52,7 +98,7 @@
     numberEl.replaceChildren(front, document.createTextNode("   "), back);
     numberEl.setAttribute(
       "aria-label",
-      `前区 ${frontText}，后区 ${backText}`
+      `${game.frontLabel} ${frontText}，${game.backLabel} ${backText}`
     );
     void numberEl.offsetWidth;
     numberEl.classList.add("is-entering");
@@ -68,6 +114,7 @@
   }
 
   function renderBasis(result) {
+    const game = result.game;
     const latest = result.draws[0];
     const oldest = result.draws[result.draws.length - 1];
     const fragment = document.createDocumentFragment();
@@ -80,18 +127,16 @@
       sourceLine.append("最新一期已与其他可用镜像交叉核对。");
     }
     sourceLine.append("公开镜像按日同步，可能有延迟；开奖号码以");
-    addLink(
-      sourceLine,
-      "https://www.lottery.gov.cn/kj/kjlb.html?dlt",
-      "中国体彩网"
-    );
+    addLink(sourceLine, game.officialUrl, "官方开奖公告");
     sourceLine.append("为准。");
     fragment.appendChild(sourceLine);
 
     const method = document.createElement("p");
     method.textContent =
       `使用第 ${oldest.issue}–${latest.issue} 期（共 ${result.draws.length} 期）。` +
-      "先按号码升序分位，再对每个位置单独计数；只保留出现至少 2 次的号码，出现 1 次的剔除。" +
+      `${game.name}号码按升序分位：${game.frontLabel}取 ${game.frontCount} 位、` +
+      `${game.backLabel}取 ${game.backCount} 位，各位置单独计数。` +
+      "只保留出现至少 2 次的号码，出现 1 次的剔除。" +
       "7 个池各等概率抽 1 个；同一区出现重复号则整注重抽。";
     fragment.appendChild(method);
 
@@ -135,13 +180,16 @@
 
   async function draw() {
     if (inFlight) return;
+    const gameId = currentGameId;
+    const game = core.GAMES[gameId];
     setBusy(true);
     statusEl.classList.remove("is-error");
-    statusEl.textContent = "正在核验最新 20 期开奖数据…";
+    statusEl.textContent = `正在核验${game.name}最新 20 期开奖数据…`;
     setNumber("正在读取…", "placeholder");
+    basisContent.replaceChildren();
 
     try {
-      const result = await core.generateTicket();
+      const result = await core.generateTicket(gameId);
       renderTicket(result);
       renderBasis(result);
       lastFetchAt = Date.now();
@@ -162,7 +210,17 @@
     }
   }
 
+  tabs.forEach((tab) => {
+    tab.addEventListener("click", () => {
+      const nextGame = tab.dataset.game;
+      if (nextGame === currentGameId || inFlight) return;
+      updateGameMeta(nextGame);
+      draw();
+    });
+  });
+
   redrawButton.addEventListener("click", draw);
+  updateGameMeta(currentGameId);
   draw();
 
   // When an installed iPhone web app resumes after a while, fetch again so

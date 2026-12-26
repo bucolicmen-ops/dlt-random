@@ -90,6 +90,53 @@ h1 {
   opacity: 0.84;
 }
 
+.game-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  width: min(100%, 264px);
+  margin: 0 4px 15px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: rgba(255, 250, 241, 0.65);
+}
+
+.game-tab {
+  appearance: none;
+  min-height: 39px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 999px;
+  color: var(--muted);
+  background: transparent;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 650;
+  letter-spacing: 0.05em;
+  cursor: pointer;
+  transition:
+    color 150ms ease,
+    background-color 150ms ease,
+    opacity 150ms ease;
+}
+
+.game-tab[aria-pressed="true"] {
+  color: #fffaf1;
+  background: var(--ink);
+  box-shadow: 0 4px 12px rgba(33, 27, 24, 0.16);
+}
+
+.game-tab:disabled {
+  cursor: wait;
+  opacity: 0.62;
+}
+
+.game-tab:focus-visible {
+  outline: 3px solid rgba(23, 78, 146, 0.35);
+  outline-offset: 2px;
+}
+
 .ticket {
   position: relative;
   isolation: isolate;

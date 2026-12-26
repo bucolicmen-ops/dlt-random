@@ -2,9 +2,13 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 
 const core = require("../core.js");
-const officialRows = require("./official-latest-20.json");
+const dltRows = require("./official-latest-20.json");
+const ssqRows = require("./official-ssq-latest-20.json");
 
-function fromOfficialFixture(rows) {
+const DLT = core.GAMES.dlt;
+const SSQ = core.GAMES.ssq;
+
+function fromOfficialDlt(rows) {
   return rows.map((row) => {
     const numbers = row.lotteryDrawResult.split(" ").map(Number);
     return {
@@ -16,9 +20,12 @@ function fromOfficialFixture(rows) {
   });
 }
 
-test("selects exactly the latest 20 draws", () => {
-  const rows = fromOfficialFixture(officialRows).reverse();
-  const draws = core.selectLatestDraws(rows);
+test("DLT selects exactly the latest 20 draws", () => {
+  const draws = core.selectLatestDraws(
+    fromOfficialDlt(dltRows).reverse(),
+    20,
+    DLT
+  );
   assert.equal(draws.length, 20);
   assert.equal(draws[0].issue, "26147");
   assert.equal(draws.at(-1).issue, "26128");
@@ -26,9 +33,10 @@ test("selects exactly the latest 20 draws", () => {
   assert.deepEqual(draws[0].back, [5, 12]);
 });
 
-test("builds seven position pools and keeps only frequency >= 2", () => {
+test("DLT builds seven position pools and keeps only frequency >= 2", () => {
   const pools = core.buildPools(
-    core.selectLatestDraws(fromOfficialFixture(officialRows))
+    core.selectLatestDraws(fromOfficialDlt(dltRows), 20, DLT),
+    DLT
   );
   assert.deepEqual(
     pools.map((pool) => pool.pool),
@@ -53,45 +61,128 @@ test("builds seven position pools and keeps only frequency >= 2", () => {
   }
 });
 
-test("draws one number from every pool, sorts, and formats with three spaces", () => {
+test("DLT draws, sorts and formats with three spaces", () => {
   const pools = core.buildPools(
-    core.selectLatestDraws(fromOfficialFixture(officialRows))
+    core.selectLatestDraws(fromOfficialDlt(dltRows), 20, DLT),
+    DLT
   );
-  const ticket = core.pickTicket(pools, (length) => length - 1);
+  const ticket = core.pickTicket(pools, (length) => length - 1, DLT);
   assert.deepEqual(ticket.front, [13, 23, 24, 26, 35]);
   assert.deepEqual(ticket.back, [9, 12]);
   assert.equal(core.formatTicket(ticket), "13 23 24 26 35   09 12");
 });
 
-test("rejects the whole attempt when front picks collide", () => {
+test("DLT rejects the whole attempt when front picks collide", () => {
   const pools = core.buildPools(
-    core.selectLatestDraws(fromOfficialFixture(officialRows))
+    core.selectLatestDraws(fromOfficialDlt(dltRows), 20, DLT),
+    DLT
   );
   const choices = [
     0, 1, 0, 0, 1, 1, 1, // first attempt: position 3 and 4 both 17
     0, 1, 0, 3, 1, 1, 1, // second attempt: valid
   ];
   let index = 0;
-  const ticket = core.pickTicket(pools, () => choices[index++]);
+  const ticket = core.pickTicket(pools, () => choices[index++], DLT);
   assert.equal(index, 14);
   assert.deepEqual(ticket.front, [1, 6, 17, 25, 31]);
   assert.deepEqual(ticket.back, [2, 8]);
   assert.equal(core.formatTicket(ticket), "01 06 17 25 31   02 08");
 });
 
-test("500 random draws are valid and match the requested format", () => {
+test("SSQ selects the latest 20 official draws", () => {
+  const draws = core.selectLatestDraws(ssqRows.slice().reverse(), 20, SSQ);
+  assert.equal(draws.length, 20);
+  assert.equal(draws[0].issue, "2026148");
+  assert.equal(draws[0].date, "2026-12-24");
+  assert.deepEqual(draws[0].front, [4, 13, 19, 22, 23, 29]);
+  assert.deepEqual(draws[0].back, [13]);
+  assert.equal(draws.at(-1).issue, "2026129");
+});
+
+test("SSQ builds six red pools plus one blue pool with the same filtering", () => {
   const pools = core.buildPools(
-    core.selectLatestDraws(fromOfficialFixture(officialRows))
+    core.selectLatestDraws(ssqRows.slice().reverse(), 20, SSQ),
+    SSQ
   );
-  for (let i = 0; i < 500; i += 1) {
-    const ticket = core.pickTicket(pools);
-    assert.match(
-      core.formatTicket(ticket),
-      /^\d{2} \d{2} \d{2} \d{2} \d{2} {3}\d{2} \d{2}$/
+  assert.deepEqual(
+    pools.map((pool) => pool.pool),
+    [
+      [1, 2, 4, 7, 9, 10],
+      [9, 10, 11, 13, 15],
+      [10, 13, 16, 17, 19],
+      [14, 15, 16, 17, 21, 22],
+      [18, 21, 23, 25, 31],
+      [29, 30, 32, 33],
+      [2, 5, 8, 10, 12, 13, 14],
+    ]
+  );
+  assert.deepEqual(pools[0].removed, [3, 5]);
+  assert.deepEqual(pools[6].removed, [1, 3, 11, 15]);
+  assert.equal(pools.length, 7);
+  assert.equal(pools[6].name, "蓝球");
+  for (const pool of pools) {
+    assert.equal(
+      pool.counts.reduce((sum, [, frequency]) => sum + frequency, 0),
+      20
     );
-    assert.equal(new Set(ticket.front).size, 5);
-    assert.equal(new Set(ticket.back).size, 2);
-    assert.ok(ticket.front.every((n) => n >= 1 && n <= 35));
-    assert.ok(ticket.back.every((n) => n >= 1 && n <= 12));
+    assert.ok(pool.pool.every((n) => pool.counts.find(([v]) => v === n)[1] >= 2));
+    assert.ok(pool.removed.every((n) => pool.counts.find(([v]) => v === n)[1] === 1));
+  }
+});
+
+test("SSQ draws six reds and one blue, formats correctly", () => {
+  const pools = core.buildPools(
+    core.selectLatestDraws(ssqRows.slice().reverse(), 20, SSQ),
+    SSQ
+  );
+  const ticket = core.pickTicket(pools, (length) => length - 1, SSQ);
+  assert.deepEqual(ticket.front, [10, 15, 19, 22, 31, 33]);
+  assert.deepEqual(ticket.back, [14]);
+  assert.equal(core.formatTicket(ticket), "10 15 19 22 31 33   14");
+});
+
+test("SSQ rejects the whole attempt when red picks collide", () => {
+  const pools = core.buildPools(
+    core.selectLatestDraws(ssqRows.slice().reverse(), 20, SSQ),
+    SSQ
+  );
+  const choices = [
+    4, 0, 0, 0, 0, 0, 0, // first attempt: P1 and P2 both pick 9
+    0, 0, 0, 0, 0, 0, 0, // second attempt: 01 09 10 14 18 29 + 02
+  ];
+  let index = 0;
+  const ticket = core.pickTicket(pools, () => choices[index++], SSQ);
+  assert.equal(index, 14);
+  assert.deepEqual(ticket.front, [1, 9, 10, 14, 18, 29]);
+  assert.deepEqual(ticket.back, [2]);
+  assert.equal(core.formatTicket(ticket), "01 09 10 14 18 29   02");
+});
+
+test("both games: 500 random draws are valid and match the requested format", () => {
+  for (const [game, rows] of [
+    [DLT, fromOfficialDlt(dltRows)],
+    [SSQ, ssqRows.slice().reverse()],
+  ]) {
+    const pools = core.buildPools(
+      core.selectLatestDraws(rows, 20, game),
+      game
+    );
+    for (let i = 0; i < 500; i += 1) {
+      const ticket = core.pickTicket(pools, core.secureRandomIndex, game);
+      const formatted = core.formatTicket(ticket);
+      assert.equal(ticket.front.length, game.frontCount);
+      assert.equal(ticket.back.length, game.backCount);
+      assert.equal(new Set(ticket.front).size, game.frontCount);
+      assert.equal(new Set(ticket.back).size, game.backCount);
+      assert.ok(ticket.front.every((n) => n >= 1 && n <= game.frontMax));
+      assert.ok(ticket.back.every((n) => n >= 1 && n <= game.backMax));
+      const twoDigits = (number) => String(number).padStart(2, "0");
+      assert.equal(
+        formatted,
+        ticket.front.map(twoDigits).join(" ") +
+          "   " +
+          ticket.back.map(twoDigits).join(" ")
+      );
+    }
   }
 });

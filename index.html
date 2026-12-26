@@ -10,11 +10,11 @@
     <meta name="color-scheme" content="light" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-title" content="大乐透随机一注" />
+    <meta name="apple-mobile-web-app-title" content="随机一注" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta
       name="description"
-      content="读取公开开奖镜像的最新 20 期大乐透数据，按位置建池并随机生成一注号码。"
+      content="读取公开开奖镜像的最新 20 期大乐透或双色球数据，按位置建池并随机生成一注号码。"
     />
     <title>大乐透随机一注</title>
     <link rel="manifest" href="manifest.webmanifest" />
@@ -28,14 +28,33 @@
     <main class="app">
       <header class="masthead">
         <div>
-          <p class="kicker">超级大乐透</p>
+          <p id="kicker" class="kicker">超级大乐透</p>
           <h1>随机一注</h1>
         </div>
         <span class="stamp" aria-hidden="true">最新<br />20 期</span>
       </header>
 
+      <nav class="game-tabs" aria-label="选择彩种">
+        <button
+          class="game-tab"
+          type="button"
+          data-game="dlt"
+          aria-pressed="false"
+        >
+          大乐透
+        </button>
+        <button
+          class="game-tab"
+          type="button"
+          data-game="ssq"
+          aria-pressed="false"
+        >
+          双色球
+        </button>
+      </nav>
+
       <section class="ticket" aria-label="随机号码">
-        <p class="overline">前区 5 个 · 后区 2 个</p>
+        <p id="overline" class="overline">前区 5 个 · 后区 2 个</p>
         <div
           id="number"
           class="number"

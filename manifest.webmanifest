@@ -1,7 +1,7 @@
 {
-  "name": "大乐透随机一注",
-  "short_name": "大乐透随机",
-  "description": "读取最新 20 期大乐透开奖数据，按位置建池并随机生成一注号码。",
+  "name": "大乐透·双色球随机一注",
+  "short_name": "随机一注",
+  "description": "读取最新 20 期大乐透或双色球开奖数据，按位置建池并随机生成一注号码。",
   "lang": "zh-CN",
   "start_url": "./",
   "scope": "./",
@@ -20,6 +20,22 @@
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "大乐透随机一注",
+      "short_name": "大乐透",
+      "description": "按最新 20 期随机生成一注大乐透",
+      "url": "./?game=dlt",
+      "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "双色球随机一注",
+      "short_name": "双色球",
+      "description": "按最新 20 期随机生成一注双色球",
+      "url": "./?game=ssq",
+      "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }]
     }
   ]
 }

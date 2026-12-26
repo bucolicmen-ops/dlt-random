@@ -6,23 +6,13 @@
   "use strict";
 
   const DRAW_COUNT = 20;
-  const POOL_NAMES = [
-    "前区第 1 位",
-    "前区第 2 位",
-    "前区第 3 位",
-    "前区第 4 位",
-    "前区第 5 位",
-    "后区第 1 位",
-    "后区第 2 位",
-  ];
 
-  // These public JSON mirrors send Access-Control-Allow-Origin: * and are
-  // refreshed from official draw data by their maintainers. The official
-  // webapi.sporttery.cn endpoint does not send CORS headers to this site,
-  // so a static PWA cannot read it directly.
-  const SOURCES = [
+  // Public JSON mirrors that send Access-Control-Allow-Origin: *. The
+  // official webapi.sporttery.cn endpoint does not send CORS headers to this
+  // site, so a static PWA cannot read it directly.
+  const DLT_SOURCES = [
     {
-      id: "announcement",
+      id: "dlt-announcement",
       label: "公告核对镜像",
       repo: "https://github.com/dorgunsheep-cloud/dlt-pages",
       urls: [
@@ -42,7 +32,7 @@
       },
     },
     {
-      id: "musketeer",
+      id: "dlt-musketeer",
       label: "每日开奖镜像",
       repo: "https://github.com/musketeer0/lottery-data",
       urls: [
@@ -64,7 +54,7 @@
       },
     },
     {
-      id: "terry",
+      id: "dlt-terry",
       label: "全量开奖镜像",
       repo: "https://github.com/terry2010/china-lottery-caipiao-data",
       urls: [
@@ -85,44 +75,174 @@
     },
   ];
 
+  const SSQ_SOURCES = [
+    {
+      id: "ssq-xbsheng",
+      label: "近期开奖镜像",
+      repo: "https://github.com/xbsheng/lottery",
+      urls: [
+        "https://raw.githubusercontent.com/xbsheng/lottery/data/data/ssq.json",
+        "https://cdn.jsdelivr.net/gh/xbsheng/lottery@data/data/ssq.json",
+      ],
+      extract(payload) {
+        return Array.isArray(payload) ? payload : null;
+      },
+      convert(row) {
+        return {
+          issue: row.issue,
+          date: row.date,
+          front: row.balls,
+          back: row.special,
+        };
+      },
+    },
+    {
+      id: "ssq-terry",
+      label: "全量开奖镜像",
+      repo: "https://github.com/terry2010/china-lottery-caipiao-data",
+      urls: [
+        "https://raw.githubusercontent.com/terry2010/china-lottery-caipiao-data/main/data/ssq.json",
+        "https://cdn.jsdelivr.net/gh/terry2010/china-lottery-caipiao-data@main/data/ssq.json",
+      ],
+      extract(payload) {
+        return payload && Array.isArray(payload.data) ? payload.data : null;
+      },
+      convert(row) {
+        return {
+          issue: row.issue,
+          date: row.date,
+          front: row.front,
+          back: row.back,
+        };
+      },
+    },
+    {
+      id: "ssq-musketeer",
+      label: "每日开奖镜像",
+      repo: "https://github.com/musketeer0/lottery-data",
+      urls: [
+        "https://raw.githubusercontent.com/musketeer0/lottery-data/main/lottery_data.json",
+        "https://cdn.jsdelivr.net/gh/musketeer0/lottery-data@main/lottery_data.json",
+      ],
+      extract(payload) {
+        return payload && payload.ssq && Array.isArray(payload.ssq.list)
+          ? payload.ssq.list
+          : null;
+      },
+      convert(row) {
+        return {
+          issue: row.q,
+          date: row.d,
+          front: row.f,
+          back: Array.isArray(row.b) ? row.b : [row.b],
+        };
+      },
+    },
+  ];
+
+  const GAMES = {
+    dlt: {
+      id: "dlt",
+      name: "大乐透",
+      eyebrow: "超级大乐透",
+      frontLabel: "前区",
+      backLabel: "后区",
+      frontCount: 5,
+      backCount: 2,
+      frontMax: 35,
+      backMax: 12,
+      overline: "前区 5 个 · 后区 2 个",
+      officialUrl: "https://www.lottery.gov.cn/kj/kjlb.html?dlt",
+      primarySourceCount: 2,
+      poolNames: [
+        "前区第 1 位",
+        "前区第 2 位",
+        "前区第 3 位",
+        "前区第 4 位",
+        "前区第 5 位",
+        "后区第 1 位",
+        "后区第 2 位",
+      ],
+      sources: DLT_SOURCES,
+    },
+    ssq: {
+      id: "ssq",
+      name: "双色球",
+      eyebrow: "福彩双色球",
+      frontLabel: "红球",
+      backLabel: "蓝球",
+      frontCount: 6,
+      backCount: 1,
+      frontMax: 33,
+      backMax: 16,
+      overline: "红球 6 个 · 蓝球 1 个",
+      officialUrl: "https://www.cwl.gov.cn/ygkj/wqkjgg/ssq/",
+      primarySourceCount: 2,
+      poolNames: [
+        "红球第 1 位",
+        "红球第 2 位",
+        "红球第 3 位",
+        "红球第 4 位",
+        "红球第 5 位",
+        "红球第 6 位",
+        "蓝球",
+      ],
+      sources: SSQ_SOURCES,
+    },
+  };
+
   function fail(message) {
     throw new Error(message);
   }
 
-  function normalizeDraw(raw) {
+  function resolveGame(game) {
+    if (typeof game === "string") {
+      return GAMES[game] || fail("不支持的彩种");
+    }
+    if (game && GAMES[game.id]) return game;
+    return GAMES.dlt;
+  }
+
+  function validateDraw(draw, game) {
+    return (
+      draw.front.length === game.frontCount &&
+      new Set(draw.front).size === game.frontCount &&
+      draw.front.every((n) => Number.isInteger(n) && n >= 1 && n <= game.frontMax) &&
+      draw.back.length === game.backCount &&
+      new Set(draw.back).size === game.backCount &&
+      draw.back.every((n) => Number.isInteger(n) && n >= 1 && n <= game.backMax)
+    );
+  }
+
+  function normalizeDraw(raw, gameInput = GAMES.dlt) {
+    const game = resolveGame(gameInput);
     const issue = String(raw.issue ?? "").trim();
     const date = String(raw.date ?? "").trim();
     const front = raw.front.map(Number).sort((a, b) => a - b);
     const back = raw.back.map(Number).sort((a, b) => a - b);
 
     if (
-      !/^\d{5}$/.test(issue) ||
+      !/^\d{5,7}$/.test(issue) ||
       !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
       !Number.isFinite(new Date(`${date}T00:00:00Z`).getTime())
     ) {
       fail("开奖数据的期号或日期格式无效");
     }
-    if (
-      front.length !== 5 ||
-      new Set(front).size !== 5 ||
-      front.some((n) => !Number.isInteger(n) || n < 1 || n > 35) ||
-      back.length !== 2 ||
-      new Set(back).size !== 2 ||
-      back.some((n) => !Number.isInteger(n) || n < 1 || n > 12)
-    ) {
+    if (!validateDraw({ front, back }, game)) {
       fail("开奖数据包含不合法号码");
     }
 
     return { issue, date, front, back };
   }
 
-  function selectLatestDraws(rawRows, count = DRAW_COUNT) {
+  function selectLatestDraws(rawRows, count = DRAW_COUNT, gameInput = GAMES.dlt) {
+    const game = resolveGame(gameInput);
     if (!Array.isArray(rawRows) || rawRows.length < count) {
       fail(`开奖镜像不足 ${count} 期`);
     }
 
     const draws = rawRows
-      .map(normalizeDraw)
+      .map((row) => normalizeDraw(row, game))
       .sort(
         (a, b) =>
           b.date.localeCompare(a.date) || Number(b.issue) - Number(a.issue)
@@ -135,19 +255,20 @@
     return draws;
   }
 
-  function buildPools(draws) {
+  function buildPools(draws, gameInput = GAMES.dlt) {
+    const game = resolveGame(gameInput);
     if (!Array.isArray(draws) || draws.length === 0) {
       fail("没有可用于建池的开奖记录");
     }
 
-    const counters = POOL_NAMES.map(() => new Map());
+    const counters = game.poolNames.map(() => new Map());
     for (const draw of draws) {
       draw.front.concat(draw.back).forEach((number, index) => {
         counters[index].set(number, (counters[index].get(number) || 0) + 1);
       });
     }
 
-    return POOL_NAMES.map((name, index) => {
+    return game.poolNames.map((name, index) => {
       const counts = Array.from(counters[index].entries()).sort(
         (a, b) => a[0] - b[0]
       );
@@ -179,22 +300,34 @@
     return buffer[0] % length;
   }
 
-  function pickTicket(pools, randomIndex = secureRandomIndex) {
-    if (!Array.isArray(pools) || pools.length !== 7) {
-      fail("需要前区 5 个池和后区 2 个池");
+  function pickTicket(
+    pools,
+    randomIndex = secureRandomIndex,
+    gameInput = GAMES.dlt
+  ) {
+    const game = resolveGame(gameInput);
+    if (!Array.isArray(pools) || pools.length !== game.poolNames.length) {
+      fail(`需要 ${game.poolNames.length} 个位置池`);
     }
 
     for (let attempt = 0; attempt < 10000; attempt += 1) {
       const picks = pools.map((poolObject) => {
         const index = randomIndex(poolObject.pool.length);
-        if (!Number.isInteger(index) || index < 0 || index >= poolObject.pool.length) {
+        if (
+          !Number.isInteger(index) ||
+          index < 0 ||
+          index >= poolObject.pool.length
+        ) {
           fail("随机数超出随机池范围");
         }
         return poolObject.pool[index];
       });
-      const front = picks.slice(0, 5).sort((a, b) => a - b);
-      const back = picks.slice(5).sort((a, b) => a - b);
-      if (new Set(front).size === 5 && new Set(back).size === 2) {
+      const front = picks.slice(0, game.frontCount).sort((a, b) => a - b);
+      const back = picks.slice(game.frontCount).sort((a, b) => a - b);
+      if (
+        new Set(front).size === game.frontCount &&
+        new Set(back).size === game.backCount
+      ) {
         return { front, back };
       }
     }
@@ -225,14 +358,19 @@
     }
   }
 
-  async function loadSource(source) {
+  async function loadSource(source, gameInput = GAMES.dlt) {
+    const game = resolveGame(gameInput);
     let lastError = null;
     for (const url of source.urls) {
       try {
         const payload = await fetchJsonWithTimeout(url, 12000);
         const rows = source.extract(payload);
         if (!Array.isArray(rows)) fail("数据格式不符合预期");
-        const draws = selectLatestDraws(rows.map(source.convert), DRAW_COUNT);
+        const draws = selectLatestDraws(
+          rows.map(source.convert),
+          DRAW_COUNT,
+          game
+        );
         return { source, draws, succeededUrl: url };
       } catch (error) {
         lastError = error;
@@ -262,20 +400,27 @@
     }
   }
 
-  async function fetchLatestDraws() {
-    const settled = await Promise.allSettled([
-      loadSource(SOURCES[0]),
-      loadSource(SOURCES[1]),
-    ]);
+  async function fetchLatestDraws(gameInput = "dlt") {
+    const game = resolveGame(gameInput);
+    const primary = game.sources.slice(0, game.primarySourceCount);
+    const settled = await Promise.allSettled(
+      primary.map((source) => loadSource(source, game))
+    );
     let candidates = settled
       .filter((result) => result.status === "fulfilled")
       .map((result) => result.value);
 
-    // Only pay for the 1.9 MB full-history mirror when both light mirrors fail.
+    // Only load the remaining (usually larger) mirrors when all primaries fail.
     if (candidates.length === 0) {
-      try {
-        candidates = [await loadSource(SOURCES[2])];
-      } catch (error) {
+      for (const source of game.sources.slice(game.primarySourceCount)) {
+        try {
+          candidates = [await loadSource(source, game)];
+          break;
+        } catch (error) {
+          // Try the next fallback.
+        }
+      }
+      if (candidates.length === 0) {
         fail("没有可用的开奖镜像，请检查网络后重试");
       }
     }
@@ -285,12 +430,13 @@
       if (byDate !== 0) return byDate;
       const byIssue = Number(b.draws[0].issue) - Number(a.draws[0].issue);
       if (byIssue !== 0) return byIssue;
-      return SOURCES.indexOf(a.source) - SOURCES.indexOf(b.source);
+      return game.sources.indexOf(a.source) - game.sources.indexOf(b.source);
     });
     compareSameIssue(candidates);
 
     const best = candidates[0];
     return {
+      game,
       draws: best.draws,
       source: best.source,
       sourceUrl: best.succeededUrl,
@@ -298,18 +444,18 @@
     };
   }
 
-  async function generateTicket() {
-    const feed = await fetchLatestDraws();
-    const pools = buildPools(feed.draws);
-    const ticket = pickTicket(pools);
+  async function generateTicket(gameInput = "dlt") {
+    const feed = await fetchLatestDraws(gameInput);
+    const game = feed.game;
+    const pools = buildPools(feed.draws, game);
+    const ticket = pickTicket(pools, secureRandomIndex, game);
     const formatted = formatTicket(ticket);
     return { ...feed, pools, ticket, formatted };
   }
 
   return {
     DRAW_COUNT,
-    POOL_NAMES,
-    SOURCES,
+    GAMES,
     normalizeDraw,
     selectLatestDraws,
     buildPools,
