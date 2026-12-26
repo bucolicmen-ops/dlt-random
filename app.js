@@ -156,6 +156,7 @@
         ((error && error.message) || "请检查网络") +
         "，请点「再抽一注」重试";
       setNumber("获取失败", "placeholder");
+      basisContent.replaceChildren();
     } finally {
       setBusy(false);
     }
