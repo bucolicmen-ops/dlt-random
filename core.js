@@ -375,8 +375,14 @@
     const game = resolveGame(gameInput);
     const frontSet = new Set(draw.front);
     const backSet = new Set(draw.back);
-    const frontHits = ticket.front.filter((number) => frontSet.has(number)).length;
-    const backHits = ticket.back.filter((number) => backSet.has(number)).length;
+    const frontMatches = ticket.front
+      .filter((number) => frontSet.has(number))
+      .sort((a, b) => a - b);
+    const backMatches = ticket.back
+      .filter((number) => backSet.has(number))
+      .sort((a, b) => a - b);
+    const frontHits = frontMatches.length;
+    const backHits = backMatches.length;
     const prizeLabel =
       game.id === "dlt"
         ? dltPrize(frontHits, backHits)
@@ -384,6 +390,8 @@
     return {
       frontHits,
       backHits,
+      frontMatches,
+      backMatches,
       prizeLabel,
       isWinner: Boolean(prizeLabel),
     };

@@ -252,6 +252,8 @@ test("verifyTicket counts hits and decides the prize for both games", () => {
   assert.deepEqual(dlt, {
     frontHits: 3,
     backHits: 1,
+    frontMatches: [1, 2, 3],
+    backMatches: [2],
     prizeLabel: "六等奖",
     isWinner: true,
   });
@@ -270,6 +272,8 @@ test("verifyTicket counts hits and decides the prize for both games", () => {
   assert.deepEqual(ssq, {
     frontHits: 3,
     backHits: 0,
+    frontMatches: [1, 2, 3],
+    backMatches: [],
     prizeLabel: null,
     isWinner: false,
   });

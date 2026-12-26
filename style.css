@@ -468,6 +468,25 @@ a:focus-visible {
   line-height: 1.6;
 }
 
+.verify-prize {
+  margin: 4px 0 0;
+  font-size: 14px;
+  font-weight: 750;
+  line-height: 1.6;
+}
+
+.verify-prize[hidden] {
+  display: none;
+}
+
+.verify-prize.is-win {
+  color: var(--red);
+}
+
+.verify-prize.is-lose {
+  color: var(--muted);
+}
+
 .verify-note {
   margin: 7px 0 0;
   color: var(--muted);

@@ -73,10 +73,10 @@
         <div class="action-buttons">
           <button id="redraw" class="redraw" type="button">再抽一注</button>
           <button id="verify" class="verify" type="button" disabled>
-            验证是否中奖
+            验奖
           </button>
         </div>
-        <p class="hint">「再抽一注」才会读取最新 20 期并换号；验证不会改变号码</p>
+        <p class="hint">「再抽一注」才会读取最新 20 期并换号；验奖不会改变号码</p>
       </div>
 
       <section id="verify-panel" class="verify-panel" aria-live="polite" hidden>
@@ -97,6 +97,7 @@
         <p class="verify-label">开奖号码</p>
         <p id="verify-numbers" class="verify-numbers">—</p>
         <p id="verify-hits" class="verify-hits"></p>
+        <p id="verify-prize" class="verify-prize" hidden></p>
         <p id="verify-note" class="verify-note"></p>
       </section>
 

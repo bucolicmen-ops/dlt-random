@@ -18,6 +18,7 @@
   const verifyDate = document.getElementById("verify-date");
   const verifyNumbers = document.getElementById("verify-numbers");
   const verifyHits = document.getElementById("verify-hits");
+  const verifyPrize = document.getElementById("verify-prize");
   const verifyNote = document.getElementById("verify-note");
 
   let inFlight = false;
@@ -155,7 +156,7 @@
     });
     redrawButton.textContent = kind === "draw" ? "读取中…" : "再抽一注";
     verifyButton.disabled = busy || !getSavedResult(currentGameId);
-    verifyButton.textContent = kind === "verify" ? "核对中…" : "验证是否中奖";
+    verifyButton.textContent = kind === "verify" ? "验奖中…" : "验奖";
     numberEl.setAttribute("aria-busy", String(kind === "draw"));
   }
 
@@ -276,6 +277,9 @@
     verifyDate.textContent = "—";
     verifyNumbers.textContent = "—";
     verifyHits.textContent = "";
+    verifyPrize.hidden = true;
+    verifyPrize.className = "verify-prize";
+    verifyPrize.textContent = "";
     verifyNote.classList.remove("is-error");
     verifyNote.textContent = "";
   }
@@ -289,6 +293,9 @@
     verifyDate.textContent = "…";
     verifyNumbers.textContent = "…";
     verifyHits.textContent = "";
+    verifyPrize.hidden = true;
+    verifyPrize.className = "verify-prize";
+    verifyPrize.textContent = "";
     verifyNote.classList.remove("is-error");
     verifyNote.textContent = `正在获取${game.name}最新开奖结果…`;
   }
@@ -302,10 +309,13 @@
     verifyDate.textContent = latest.date;
     verifyNumbers.textContent = core.formatTicket(latest);
     verifyHits.textContent = "";
+    verifyPrize.hidden = true;
+    verifyPrize.className = "verify-prize";
+    verifyPrize.textContent = "";
     verifyNote.classList.remove("is-error");
     verifyNote.textContent =
       "当前最新开奖期仍与生成号码时的数据期相同，可能尚未开奖，或公开镜像尚未更新。" +
-      "请等新一期开奖数据更新后再点「验证是否中奖」；开奖结果以官方为准。";
+      "请等新一期开奖数据更新后再点「验奖」；开奖结果以官方为准。";
   }
 
   function showVerificationResult(latest, outcome, game) {
@@ -313,15 +323,23 @@
     verifyVerdict.hidden = false;
     verifyVerdict.className =
       "verdict " + (outcome.isWinner ? "is-win" : "is-lose");
-    verifyVerdict.textContent = outcome.isWinner
-      ? "中奖 · " + outcome.prizeLabel
-      : "未中奖";
+    verifyVerdict.textContent = outcome.isWinner ? "中奖" : "未中奖";
     verifyIssue.textContent = "第 " + latest.issue + " 期";
     verifyDate.textContent = latest.date;
     verifyNumbers.textContent = core.formatTicket(latest);
+    const joinedMatches = (numbers) =>
+      numbers.length
+        ? numbers.map((number) => String(number).padStart(2, "0")).join("、")
+        : "无";
     verifyHits.textContent =
-      `命中：${game.frontLabel} ${outcome.frontHits} 个 · ` +
-      `${game.backLabel} ${outcome.backHits} 个`;
+      `命中号码：${game.frontLabel} ${joinedMatches(outcome.frontMatches)}；` +
+      `${game.backLabel} ${joinedMatches(outcome.backMatches)}`;
+    verifyPrize.hidden = false;
+    verifyPrize.className =
+      "verify-prize " + (outcome.isWinner ? "is-win" : "is-lose");
+    verifyPrize.textContent = outcome.isWinner
+      ? "中奖等级：" + outcome.prizeLabel
+      : "中奖等级：未中奖";
 
     const specialNote =
       game.id === "dlt"
@@ -341,6 +359,9 @@
     verifyDate.textContent = "—";
     verifyNumbers.textContent = "—";
     verifyHits.textContent = "";
+    verifyPrize.hidden = true;
+    verifyPrize.className = "verify-prize";
+    verifyPrize.textContent = "";
     verifyNote.classList.add("is-error");
     verifyNote.textContent =
       "验证失败：" +
