@@ -3,6 +3,7 @@
 
   const core = window.DltCore;
   const GAME_IDS = ["dlt", "ssq"];
+  const STORAGE_KEY = "lottery-last-results-v1";
   const numberEl = document.getElementById("number");
   const statusEl = document.getElementById("status");
   const redrawButton = document.getElementById("redraw");
@@ -13,6 +14,7 @@
 
   let inFlight = false;
   let currentGameId = readInitialGame();
+  let savedResults = readStoredResults();
 
   function readInitialGame() {
     const fromQuery = new URLSearchParams(window.location.search).get("game");
@@ -24,6 +26,76 @@
       // localStorage can be unavailable in private browsing.
     }
     return "dlt";
+  }
+
+  function readStoredResults() {
+    try {
+      const raw = window.localStorage.getItem(STORAGE_KEY);
+      if (!raw) return {};
+      const parsed = JSON.parse(raw);
+      return parsed && typeof parsed === "object" && !Array.isArray(parsed)
+        ? parsed
+        : {};
+    } catch (error) {
+      return {};
+    }
+  }
+
+  function persistSavedResults() {
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(savedResults));
+    } catch (error) {
+      // Keep the in-memory copy working if storage is unavailable or full.
+    }
+  }
+
+  function isUsableSavedResult(saved, game) {
+    return (
+      saved &&
+      saved.ticket &&
+      Array.isArray(saved.ticket.front) &&
+      Array.isArray(saved.ticket.back) &&
+      saved.ticket.front.length === game.frontCount &&
+      saved.ticket.back.length === game.backCount &&
+      Array.isArray(saved.draws) &&
+      saved.draws.length === core.DRAW_COUNT &&
+      saved.draws[0] &&
+      Array.isArray(saved.pools) &&
+      saved.pools.length === game.poolNames.length &&
+      saved.source &&
+      saved.source.label &&
+      saved.source.repo
+    );
+  }
+
+  function getSavedResult(gameId) {
+    const game = core.GAMES[gameId];
+    const saved = savedResults[gameId];
+    if (!isUsableSavedResult(saved, game)) return null;
+    return {
+      ...saved,
+      game,
+      checkedSources: Array.isArray(saved.checkedSources)
+        ? saved.checkedSources
+        : [],
+    };
+  }
+
+  function rememberResult(result) {
+    savedResults[result.game.id] = {
+      ticket: result.ticket,
+      draws: result.draws,
+      pools: result.pools,
+      source: {
+        id: result.source.id,
+        label: result.source.label,
+        repo: result.source.repo,
+      },
+      checkedSources: result.checkedSources,
+      formatted: result.formatted,
+      generatedAt: new Date().toISOString(),
+    };
+    persistSavedResults();
   }
 
   function updateGameMeta(gameId) {
@@ -184,32 +256,55 @@
     basisContent.replaceChildren(fragment);
   }
 
+  function showSavedOrIdle(gameId) {
+    const saved = getSavedResult(gameId);
+    if (saved) {
+      renderTicket(saved);
+      renderBasis(saved);
+      statusEl.classList.remove("is-error");
+      const latest = saved.draws[0];
+      statusEl.textContent =
+        "上次生成 · 第 " + latest.issue + " 期 · " + latest.date + " · 公开镜像";
+      return true;
+    }
+    showIdleState("尚未抽取 · 点击「再抽一注」读取最新 20 期并抽号");
+    return false;
+  }
+
   async function draw() {
     if (inFlight) return;
     const gameId = currentGameId;
     const game = core.GAMES[gameId];
+    const previous = getSavedResult(gameId);
     setBusy(true);
     statusEl.classList.remove("is-error");
-    statusEl.textContent = `正在核验${game.name}最新 20 期开奖数据…`;
-    setNumber("正在读取…", "placeholder");
-    basisContent.replaceChildren();
+    statusEl.textContent = `正在获取${game.name}最新 20 期开奖数据…`;
+    if (!previous) {
+      setNumber("正在读取…", "placeholder");
+      basisContent.replaceChildren();
+    }
 
     try {
       const result = await core.generateTicket(gameId);
+      rememberResult(result);
       renderTicket(result);
       renderBasis(result);
       const latest = result.draws[0];
       statusEl.textContent =
-        "第 " + latest.issue + " 期 · " + latest.date + " · 公开镜像";
+        "本次生成 · 第 " + latest.issue + " 期 · " + latest.date + " · 公开镜像";
     } catch (error) {
       console.error(error);
       statusEl.classList.add("is-error");
-      statusEl.textContent =
-        "获取失败：" +
-        ((error && error.message) || "请检查网络") +
-        "，请点「再抽一注」重试";
-      setNumber("获取失败", "placeholder");
-      basisContent.replaceChildren();
+      const reason = (error && error.message) || "请检查网络";
+      if (previous) {
+        statusEl.textContent =
+          "获取失败：" + reason + " · 仍显示上次生成的号码";
+      } else {
+        statusEl.textContent =
+          "获取失败：" + reason + "，请点「再抽一注」重试";
+        setNumber("获取失败", "placeholder");
+        basisContent.replaceChildren();
+      }
     } finally {
       setBusy(false);
     }
@@ -220,13 +315,13 @@
       const nextGame = tab.dataset.game;
       if (nextGame === currentGameId || inFlight) return;
       updateGameMeta(nextGame);
-      showIdleState("已切换彩种 · 点击「再抽一注」获取号码");
+      showSavedOrIdle(nextGame);
     });
   });
 
   redrawButton.addEventListener("click", draw);
   updateGameMeta(currentGameId);
-  showIdleState("尚未抽取 · 点击「再抽一注」读取最新 20 期并抽号");
+  showSavedOrIdle(currentGameId);
 
   if ("serviceWorker" in navigator) {
     window.addEventListener("load", () => {
