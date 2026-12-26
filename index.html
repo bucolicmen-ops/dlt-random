@@ -70,9 +70,35 @@
       </section>
 
       <div class="actions">
-        <button id="redraw" class="redraw" type="button">再抽一注</button>
-        <p class="hint">仅点击「再抽一注」时，才会读取最新 20 期并随机抽取</p>
+        <div class="action-buttons">
+          <button id="redraw" class="redraw" type="button">再抽一注</button>
+          <button id="verify" class="verify" type="button" disabled>
+            验证是否中奖
+          </button>
+        </div>
+        <p class="hint">「再抽一注」才会读取最新 20 期并换号；验证不会改变号码</p>
       </div>
+
+      <section id="verify-panel" class="verify-panel" aria-live="polite" hidden>
+        <div class="verify-head">
+          <p class="verify-kicker">开奖核对</p>
+          <span id="verify-verdict" class="verdict" hidden></span>
+        </div>
+        <dl class="verify-facts">
+          <div>
+            <dt>当前期数</dt>
+            <dd id="verify-issue">—</dd>
+          </div>
+          <div>
+            <dt>开奖日期</dt>
+            <dd id="verify-date">—</dd>
+          </div>
+        </dl>
+        <p class="verify-label">中奖号码</p>
+        <p id="verify-numbers" class="verify-numbers">—</p>
+        <p id="verify-hits" class="verify-hits"></p>
+        <p id="verify-note" class="verify-note"></p>
+      </section>
 
       <p class="install-note">
         iPhone 安装：用 Safari 打开本页 → 点「分享」→「添加到主屏幕」

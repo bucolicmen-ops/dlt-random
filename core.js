@@ -339,6 +339,56 @@
     return ticket.front.map(pad).join(" ") + "   " + ticket.back.map(pad).join(" ");
   }
 
+  function dltPrize(frontHits, backHits) {
+    const f = frontHits;
+    const b = backHits;
+    if (f === 5 && b === 2) return "一等奖";
+    if (f === 5 && b === 1) return "二等奖";
+    if ((f === 5 && b === 0) || (f === 4 && b === 2)) return "三等奖";
+    if (f === 4 && b === 1) return "四等奖";
+    if ((f === 4 && b === 0) || (f === 3 && b === 2)) return "五等奖";
+    if ((f === 3 && b === 1) || (f === 2 && b === 2)) return "六等奖";
+    if (
+      (f === 3 && b === 0) ||
+      (f === 2 && b === 1) ||
+      (f === 1 && b === 2) ||
+      (f === 0 && b === 2)
+    ) {
+      return "七等奖";
+    }
+    return null;
+  }
+
+  function ssqPrize(redHits, blueHits) {
+    const r = redHits;
+    const b = blueHits;
+    if (r === 6 && b === 1) return "一等奖";
+    if (r === 6 && b === 0) return "二等奖";
+    if (r === 5 && b === 1) return "三等奖";
+    if ((r === 5 && b === 0) || (r === 4 && b === 1)) return "四等奖";
+    if ((r === 4 && b === 0) || (r === 3 && b === 1)) return "五等奖";
+    if (b === 1) return "六等奖";
+    return null;
+  }
+
+  function verifyTicket(ticket, draw, gameInput = "dlt") {
+    const game = resolveGame(gameInput);
+    const frontSet = new Set(draw.front);
+    const backSet = new Set(draw.back);
+    const frontHits = ticket.front.filter((number) => frontSet.has(number)).length;
+    const backHits = ticket.back.filter((number) => backSet.has(number)).length;
+    const prizeLabel =
+      game.id === "dlt"
+        ? dltPrize(frontHits, backHits)
+        : ssqPrize(frontHits, backHits);
+    return {
+      frontHits,
+      backHits,
+      prizeLabel,
+      isWinner: Boolean(prizeLabel),
+    };
+  }
+
   async function fetchJsonWithTimeout(url, timeoutMs) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -462,6 +512,9 @@
     secureRandomIndex,
     pickTicket,
     formatTicket,
+    dltPrize,
+    ssqPrize,
+    verifyTicket,
     loadSource,
     fetchLatestDraws,
     generateTicket,

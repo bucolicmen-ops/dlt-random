@@ -186,3 +186,91 @@ test("both games: 500 random draws are valid and match the requested format", ()
     }
   }
 });
+
+test("大乐透 2026 seven-tier prize table matches the official 13 winning conditions", () => {
+  const expected = {
+    "5,2": "一等奖",
+    "5,1": "二等奖",
+    "5,0": "三等奖",
+    "4,2": "三等奖",
+    "4,1": "四等奖",
+    "4,0": "五等奖",
+    "3,2": "五等奖",
+    "3,1": "六等奖",
+    "3,0": "七等奖",
+    "2,2": "六等奖",
+    "2,1": "七等奖",
+    "2,0": null,
+    "1,2": "七等奖",
+    "1,1": null,
+    "1,0": null,
+    "0,2": "七等奖",
+    "0,1": null,
+    "0,0": null,
+  };
+  for (const [key, prize] of Object.entries(expected)) {
+    const [frontHits, backHits] = key.split(",").map(Number);
+    assert.equal(core.dltPrize(frontHits, backHits), prize, key);
+  }
+});
+
+test("双色球 base prize table matches the official winning conditions", () => {
+  const expected = {
+    "6,1": "一等奖",
+    "6,0": "二等奖",
+    "5,1": "三等奖",
+    "5,0": "四等奖",
+    "4,1": "四等奖",
+    "4,0": "五等奖",
+    "3,1": "五等奖",
+    "3,0": null,
+    "2,1": "六等奖",
+    "2,0": null,
+    "1,1": "六等奖",
+    "1,0": null,
+    "0,1": "六等奖",
+    "0,0": null,
+  };
+  for (const [key, prize] of Object.entries(expected)) {
+    const [redHits, blueHits] = key.split(",").map(Number);
+    assert.equal(core.ssqPrize(redHits, blueHits), prize, key);
+  }
+});
+
+test("verifyTicket counts hits and decides the prize for both games", () => {
+  const draw = {
+    issue: "26148",
+    date: "2026-12-26",
+    front: [1, 2, 3, 4, 5],
+    back: [1, 2],
+  };
+  const dlt = core.verifyTicket(
+    { front: [1, 2, 3, 10, 11], back: [2, 9] },
+    draw,
+    "dlt"
+  );
+  assert.deepEqual(dlt, {
+    frontHits: 3,
+    backHits: 1,
+    prizeLabel: "六等奖",
+    isWinner: true,
+  });
+
+  const ssqDraw = {
+    issue: "2026149",
+    date: "2026-12-27",
+    front: [1, 2, 3, 4, 5, 6],
+    back: [7],
+  };
+  const ssq = core.verifyTicket(
+    { front: [1, 2, 3, 20, 21, 22], back: [1] },
+    ssqDraw,
+    "ssq"
+  );
+  assert.deepEqual(ssq, {
+    frontHits: 3,
+    backHits: 0,
+    prizeLabel: null,
+    isWinner: false,
+  });
+});

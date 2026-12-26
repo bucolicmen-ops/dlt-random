@@ -11,6 +11,14 @@
   const kickerEl = document.getElementById("kicker");
   const overlineEl = document.getElementById("overline");
   const tabs = Array.from(document.querySelectorAll(".game-tab"));
+  const verifyButton = document.getElementById("verify");
+  const verifyPanel = document.getElementById("verify-panel");
+  const verifyVerdict = document.getElementById("verify-verdict");
+  const verifyIssue = document.getElementById("verify-issue");
+  const verifyDate = document.getElementById("verify-date");
+  const verifyNumbers = document.getElementById("verify-numbers");
+  const verifyHits = document.getElementById("verify-hits");
+  const verifyNote = document.getElementById("verify-note");
 
   let inFlight = false;
   let currentGameId = readInitialGame();
@@ -138,14 +146,17 @@
     numberEl.classList.add("is-entering");
   }
 
-  function setBusy(busy) {
+  function setActivity(kind) {
+    const busy = Boolean(kind);
     inFlight = busy;
     redrawButton.disabled = busy;
     tabs.forEach((tab) => {
       tab.disabled = busy;
     });
-    redrawButton.textContent = busy ? "读取中…" : "再抽一注";
-    numberEl.setAttribute("aria-busy", String(busy));
+    redrawButton.textContent = kind === "draw" ? "读取中…" : "再抽一注";
+    verifyButton.disabled = busy || !getSavedResult(currentGameId);
+    verifyButton.textContent = kind === "verify" ? "核对中…" : "验证是否中奖";
+    numberEl.setAttribute("aria-busy", String(kind === "draw"));
   }
 
   function showIdleState(message) {
@@ -256,7 +267,89 @@
     basisContent.replaceChildren(fragment);
   }
 
+  function hideVerification() {
+    verifyPanel.hidden = true;
+    verifyVerdict.hidden = true;
+    verifyVerdict.className = "verdict";
+    verifyVerdict.textContent = "";
+    verifyIssue.textContent = "—";
+    verifyDate.textContent = "—";
+    verifyNumbers.textContent = "—";
+    verifyHits.textContent = "";
+    verifyNote.classList.remove("is-error");
+    verifyNote.textContent = "";
+  }
+
+  function showVerificationLoading(game) {
+    verifyPanel.hidden = false;
+    verifyVerdict.hidden = true;
+    verifyVerdict.className = "verdict";
+    verifyVerdict.textContent = "";
+    verifyIssue.textContent = "…";
+    verifyDate.textContent = "…";
+    verifyNumbers.textContent = "…";
+    verifyHits.textContent = "";
+    verifyNote.classList.remove("is-error");
+    verifyNote.textContent = `正在获取${game.name}最新开奖结果…`;
+  }
+
+  function showVerificationPending(latest) {
+    verifyPanel.hidden = false;
+    verifyVerdict.hidden = false;
+    verifyVerdict.className = "verdict is-pending";
+    verifyVerdict.textContent = "尚无新开奖结果";
+    verifyIssue.textContent = "第 " + latest.issue + " 期";
+    verifyDate.textContent = latest.date;
+    verifyNumbers.textContent = core.formatTicket(latest);
+    verifyHits.textContent = "";
+    verifyNote.classList.remove("is-error");
+    verifyNote.textContent =
+      "当前最新开奖期仍与生成号码时的数据期相同，可能尚未开奖，或公开镜像尚未更新。" +
+      "请等新一期开奖数据更新后再点「验证是否中奖」；开奖结果以官方为准。";
+  }
+
+  function showVerificationResult(latest, outcome, game) {
+    verifyPanel.hidden = false;
+    verifyVerdict.hidden = false;
+    verifyVerdict.className =
+      "verdict " + (outcome.isWinner ? "is-win" : "is-lose");
+    verifyVerdict.textContent = outcome.isWinner
+      ? "中奖 · " + outcome.prizeLabel
+      : "未中奖";
+    verifyIssue.textContent = "第 " + latest.issue + " 期";
+    verifyDate.textContent = latest.date;
+    verifyNumbers.textContent = core.formatTicket(latest);
+    verifyHits.textContent =
+      `命中：${game.frontLabel} ${outcome.frontHits} 个 · ` +
+      `${game.backLabel} ${outcome.backHits} 个`;
+
+    const specialNote =
+      game.id === "dlt"
+        ? "奖级仅按基础游戏规则计算，不含追加投注、派奖等特别规定。"
+        : "奖级仅按基础奖级规则计算，不含福运奖等特别规定及派奖活动。";
+    verifyNote.classList.remove("is-error");
+    verifyNote.textContent =
+      "按点击时最新已开奖期核对；" + specialNote + "开奖结果以官方为准。";
+  }
+
+  function showVerificationError(error) {
+    verifyPanel.hidden = false;
+    verifyVerdict.hidden = true;
+    verifyVerdict.className = "verdict";
+    verifyVerdict.textContent = "";
+    verifyIssue.textContent = "—";
+    verifyDate.textContent = "—";
+    verifyNumbers.textContent = "—";
+    verifyHits.textContent = "";
+    verifyNote.classList.add("is-error");
+    verifyNote.textContent =
+      "验证失败：" +
+      ((error && error.message) || "请检查网络") +
+      "。请稍后重试，当前号码不会改变。";
+  }
+
   function showSavedOrIdle(gameId) {
+    hideVerification();
     const saved = getSavedResult(gameId);
     if (saved) {
       renderTicket(saved);
@@ -276,7 +369,8 @@
     const gameId = currentGameId;
     const game = core.GAMES[gameId];
     const previous = getSavedResult(gameId);
-    setBusy(true);
+    setActivity("draw");
+    hideVerification();
     statusEl.classList.remove("is-error");
     statusEl.textContent = `正在获取${game.name}最新 20 期开奖数据…`;
     if (!previous) {
@@ -306,7 +400,33 @@
         basisContent.replaceChildren();
       }
     } finally {
-      setBusy(false);
+      setActivity("");
+    }
+  }
+
+  async function verifyCurrentTicket() {
+    if (inFlight) return;
+    const gameId = currentGameId;
+    const saved = getSavedResult(gameId);
+    if (!saved) return;
+    const game = core.GAMES[gameId];
+
+    setActivity("verify");
+    showVerificationLoading(game);
+    try {
+      const feed = await core.fetchLatestDraws(gameId);
+      const latest = feed.draws[0];
+      if (latest.issue === saved.draws[0].issue) {
+        showVerificationPending(latest);
+      } else {
+        const outcome = core.verifyTicket(saved.ticket, latest, gameId);
+        showVerificationResult(latest, outcome, game);
+      }
+    } catch (error) {
+      console.error(error);
+      showVerificationError(error);
+    } finally {
+      setActivity("");
     }
   }
 
@@ -316,12 +436,15 @@
       if (nextGame === currentGameId || inFlight) return;
       updateGameMeta(nextGame);
       showSavedOrIdle(nextGame);
+      setActivity("");
     });
   });
 
   redrawButton.addEventListener("click", draw);
+  verifyButton.addEventListener("click", verifyCurrentTicket);
   updateGameMeta(currentGameId);
   showSavedOrIdle(currentGameId);
+  setActivity("");
 
   if ("serviceWorker" in navigator) {
     window.addEventListener("load", () => {
