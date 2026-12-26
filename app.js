@@ -12,7 +12,6 @@
   const tabs = Array.from(document.querySelectorAll(".game-tab"));
 
   let inFlight = false;
-  let lastFetchAt = 0;
   let currentGameId = readInitialGame();
 
   function readInitialGame() {
@@ -75,6 +74,13 @@
     });
     redrawButton.textContent = busy ? "读取中…" : "再抽一注";
     numberEl.setAttribute("aria-busy", String(busy));
+  }
+
+  function showIdleState(message) {
+    statusEl.classList.remove("is-error");
+    statusEl.textContent = message;
+    setNumber("点击「再抽一注」", "placeholder");
+    basisContent.replaceChildren();
   }
 
   function renderTicket(result) {
@@ -192,7 +198,6 @@
       const result = await core.generateTicket(gameId);
       renderTicket(result);
       renderBasis(result);
-      lastFetchAt = Date.now();
       const latest = result.draws[0];
       statusEl.textContent =
         "第 " + latest.issue + " 期 · " + latest.date + " · 公开镜像";
@@ -215,26 +220,13 @@
       const nextGame = tab.dataset.game;
       if (nextGame === currentGameId || inFlight) return;
       updateGameMeta(nextGame);
-      draw();
+      showIdleState("已切换彩种 · 点击「再抽一注」获取号码");
     });
   });
 
   redrawButton.addEventListener("click", draw);
   updateGameMeta(currentGameId);
-  draw();
-
-  // When an installed iPhone web app resumes after a while, fetch again so
-  // "open it" still means "latest 20 draws" even if iOS kept the page alive.
-  document.addEventListener("visibilitychange", () => {
-    if (
-      document.visibilityState === "visible" &&
-      !inFlight &&
-      lastFetchAt &&
-      Date.now() - lastFetchAt > 5 * 60 * 1000
-    ) {
-      draw();
-    }
-  });
+  showIdleState("尚未抽取 · 点击「再抽一注」读取最新 20 期并抽号");
 
   if ("serviceWorker" in navigator) {
     window.addEventListener("load", () => {
