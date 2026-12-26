@@ -255,6 +255,7 @@ test("verifyTicket counts hits and decides the prize for both games", () => {
     frontMatches: [1, 2, 3],
     backMatches: [2],
     prizeLabel: "六等奖",
+    prizeLevel: 6,
     isWinner: true,
   });
 
@@ -275,6 +276,56 @@ test("verifyTicket counts hits and decides the prize for both games", () => {
     frontMatches: [1, 2, 3],
     backMatches: [],
     prizeLabel: null,
+    prizeLevel: null,
     isWinner: false,
   });
+});
+
+test("Sina parsing reads the latest draw from its list payload", () => {
+  const payload = {
+    result: {
+      data: [
+        {
+          issueNo: "26148",
+          openTime: "2026-12-26 21:25:00",
+          redResults: ["04", "10", "23", "28", "33"],
+          blueResults: ["04", "09"],
+        },
+        {
+          issueNo: "26147",
+          openTime: "2026-12-23 21:25:00",
+          redResults: ["02", "17", "18", "23", "32"],
+          blueResults: ["05", "12"],
+        },
+      ],
+    },
+  };
+  const draw = core.parseSinaLatestList(payload, "dlt");
+  assert.equal(draw.issue, "26148");
+  assert.equal(draw.date, "2026-12-26");
+  assert.deepEqual(draw.front, [4, 10, 23, 28, 33]);
+  assert.deepEqual(draw.back, [4, 9]);
+});
+
+test("Sina prize list maps each exact prize label to its single-bet amount", () => {
+  const amounts = core.readSinaPrizeAmounts({
+    prizeList: [
+      { prizeDesc: "一等奖", prizeMoney: "7709196" },
+      { prizeDesc: "二等奖", prizeMoney: "113312" },
+      { prizeDesc: "三等奖", prizeMoney: "5000" },
+      { prizeDesc: "追加一等奖", prizeMoney: "0" },
+      { prizeDesc: "六等奖翻番奖", prizeMoney: "5" },
+      { prizeDesc: "七等奖", prizeMoney: "5" },
+    ],
+  });
+  assert.deepEqual(amounts, {
+    1: 7709196,
+    2: 113312,
+    3: 5000,
+    7: 5,
+  });
+});
+
+test("Sina prize amounts can be empty before the prize notice is published", () => {
+  assert.deepEqual(core.readSinaPrizeAmounts({ prizeList: [] }), {});
 });

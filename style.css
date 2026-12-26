@@ -482,6 +482,29 @@ a:focus-visible {
   color: var(--muted);
 }
 
+.verify-amount {
+  margin: 4px 0 0;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.6;
+}
+
+.verify-amount[hidden] {
+  display: none;
+}
+
+.verify-amount.is-win {
+  color: var(--red);
+}
+
+.verify-amount.is-lose {
+  color: var(--muted);
+}
+
+.verify-amount.is-pending {
+  color: #66501b;
+}
+
 .verify-note {
   margin: 7px 0 0;
   color: var(--muted);

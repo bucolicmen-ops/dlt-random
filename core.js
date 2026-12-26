@@ -6,6 +6,17 @@
   "use strict";
 
   const DRAW_COUNT = 20;
+  const PRIZE_NAMES = [
+    "一等奖",
+    "二等奖",
+    "三等奖",
+    "四等奖",
+    "五等奖",
+    "六等奖",
+    "七等奖",
+    "八等奖",
+    "九等奖",
+  ];
 
   // Public JSON mirrors that send Access-Control-Allow-Origin: *. The
   // official webapi.sporttery.cn endpoint does not send CORS headers to this
@@ -189,6 +200,17 @@
       ],
       sources: SSQ_SOURCES,
     },
+  };
+
+  const SINA_API = "https://mix.lottery.sina.com.cn/gateway/index/entry";
+  const SINA_LOTTO_TYPE = {
+    dlt: 201,
+    ssq: 101,
+  };
+  const SINA_SOURCE = {
+    id: "sina",
+    label: "新浪开奖数据",
+    repo: "https://lottery.sina.com.cn/",
   };
 
   function fail(message) {
@@ -393,8 +415,184 @@
       frontMatches,
       backMatches,
       prizeLabel,
+      prizeLevel: prizeLabel ? PRIZE_NAMES.indexOf(prizeLabel) + 1 : null,
       isWinner: Boolean(prizeLabel),
     };
+  }
+
+  function requestJsonp(url, timeoutMs = 12000) {
+    return new Promise((resolve, reject) => {
+      if (typeof document === "undefined") {
+        reject(new Error("当前环境不支持 JSONP"));
+        return;
+      }
+
+      const callbackName =
+        "__lottery_jsonp_" +
+        Date.now().toString(36) +
+        "_" +
+        Math.random().toString(36).slice(2);
+      const script = document.createElement("script");
+      let settled = false;
+
+      function cleanup() {
+        clearTimeout(timer);
+        try {
+          delete window[callbackName];
+        } catch (error) {
+          window[callbackName] = undefined;
+        }
+        if (script.parentNode) script.parentNode.removeChild(script);
+      }
+
+      const timer = setTimeout(() => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        reject(new Error("新浪开奖数据请求超时"));
+      }, timeoutMs);
+
+      window[callbackName] = function (payload) {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        resolve(payload);
+      };
+      script.onerror = function () {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        reject(new Error("新浪开奖数据请求失败"));
+      };
+      script.src =
+        url +
+        (url.includes("?") ? "&" : "?") +
+        "callback=" +
+        encodeURIComponent(callbackName);
+      document.head.appendChild(script);
+    });
+  }
+
+  function readSinaPrizeAmounts(detail) {
+    const amounts = {};
+    const list =
+      detail && Array.isArray(detail.prizeList) ? detail.prizeList : [];
+    for (const prize of list) {
+      const level = PRIZE_NAMES.indexOf(String(prize.prizeDesc || "").trim()) + 1;
+      const amount = Number(String(prize.prizeMoney ?? "").replace(/,/g, ""));
+      if (level > 0 && Number.isFinite(amount) && amount > 0) {
+        amounts[level] = amount;
+      }
+    }
+    return amounts;
+  }
+
+  function sinaRecordToDraw(record, game) {
+    if (
+      !record ||
+      !Array.isArray(record.redResults) ||
+      !Array.isArray(record.blueResults)
+    ) {
+      fail("新浪开奖数据格式异常");
+    }
+    return normalizeDraw(
+      {
+        issue: record.issueNo,
+        date: String(record.openTime || "").slice(0, 10),
+        front: record.redResults.map(Number),
+        back: record.blueResults.map(Number),
+      },
+      game
+    );
+  }
+
+  function parseSinaList(payload, gameInput = "dlt") {
+    const game = resolveGame(gameInput);
+    const rows =
+      payload && payload.result && Array.isArray(payload.result.data)
+        ? payload.result.data
+        : null;
+    if (!rows || rows.length === 0) {
+      fail("新浪开奖数据格式异常");
+    }
+    const draws = rows
+      .map((record) => sinaRecordToDraw(record, game))
+      .sort(
+        (a, b) =>
+          b.date.localeCompare(a.date) || Number(b.issue) - Number(a.issue)
+      );
+    if (new Set(draws.map((draw) => draw.issue)).size !== draws.length) {
+      fail("新浪开奖数据中存在重复期号");
+    }
+    return draws;
+  }
+
+  function parseSinaLatestList(payload, gameInput = "dlt") {
+    return parseSinaList(payload, gameInput)[0];
+  }
+
+  async function fetchSinaRecent(gameInput = "dlt") {
+    const game = resolveGame(gameInput);
+    const lottoType = SINA_LOTTO_TYPE[game.id];
+    if (!lottoType) fail("不支持的彩种");
+    const base =
+      `${SINA_API}?format=json&__caller__=wap&__version__=1.0.0` +
+      "&__verno__=10000&dpc=1";
+    const listUrl =
+      `${base}&cat1=gameOpenList&lottoType=${lottoType}` +
+      `&paginationType=1&page=1&pageSize=30&_=${Date.now()}`;
+    const draws = parseSinaList(await requestJsonp(listUrl, 12000), game).slice(
+      0,
+      DRAW_COUNT
+    );
+    if (draws.length < DRAW_COUNT) fail("新浪开奖数据不足 20 期");
+    return {
+      game,
+      draws,
+      source: SINA_SOURCE,
+      succeededUrl: listUrl,
+      checkedSources: [SINA_SOURCE.label],
+    };
+  }
+
+  async function fetchSinaLatest(gameInput = "dlt") {
+    const game = resolveGame(gameInput);
+    const lottoType = SINA_LOTTO_TYPE[game.id];
+    if (!lottoType) fail("不支持的彩种");
+    const base =
+      `${SINA_API}?format=json&__caller__=wap&__version__=1.0.0` +
+      "&__verno__=10000&dpc=1";
+    const listUrl =
+      `${base}&cat1=gameOpenList&lottoType=${lottoType}` +
+      `&paginationType=1&page=1&pageSize=1&_=${Date.now()}`;
+    const latest = parseSinaLatestList(await requestJsonp(listUrl, 12000), game);
+
+    let detail = null;
+    try {
+      const detailUrl =
+        `${base}&cat1=gameOpenInfo&lottoType=${lottoType}` +
+        `&issueNo=${encodeURIComponent(latest.issue)}&_=${Date.now()}`;
+      const detailPayload = await requestJsonp(detailUrl, 12000);
+      detail =
+        detailPayload &&
+        detailPayload.result &&
+        detailPayload.result.data
+          ? detailPayload.result.data
+          : null;
+    } catch (error) {
+      // The list already gave us valid draw numbers; prize details can wait.
+    }
+
+    let draw = latest;
+    if (detail) {
+      try {
+        const detailDraw = sinaRecordToDraw(detail, game);
+        if (detailDraw.issue === latest.issue) draw = detailDraw;
+      } catch (error) {
+        // Keep the valid draw from the list.
+      }
+    }
+    return { draw, prizeAmounts: readSinaPrizeAmounts(detail) };
   }
 
   async function fetchJsonWithTimeout(url, timeoutMs) {
@@ -461,9 +659,10 @@
   async function fetchLatestDraws(gameInput = "dlt") {
     const game = resolveGame(gameInput);
     const primary = game.sources.slice(0, game.primarySourceCount);
-    const settled = await Promise.allSettled(
-      primary.map((source) => loadSource(source, game))
-    );
+    const settled = await Promise.allSettled([
+      fetchSinaRecent(game),
+      ...primary.map((source) => loadSource(source, game)),
+    ]);
     let candidates = settled
       .filter((result) => result.status === "fulfilled")
       .map((result) => result.value);
@@ -488,17 +687,24 @@
       if (byDate !== 0) return byDate;
       const byIssue = Number(b.draws[0].issue) - Number(a.draws[0].issue);
       if (byIssue !== 0) return byIssue;
-      return game.sources.indexOf(a.source) - game.sources.indexOf(b.source);
+      const aIndex = a.source === SINA_SOURCE ? -1 : game.sources.indexOf(a.source);
+      const bIndex = b.source === SINA_SOURCE ? -1 : game.sources.indexOf(b.source);
+      return aIndex - bIndex;
     });
     compareSameIssue(candidates);
 
     const best = candidates[0];
+    const matchingLabels = candidates
+      .filter(
+        (candidate) => candidate.draws[0].issue === best.draws[0].issue
+      )
+      .map((candidate) => candidate.source.label);
     return {
       game,
       draws: best.draws,
       source: best.source,
       sourceUrl: best.succeededUrl,
-      checkedSources: candidates.map((candidate) => candidate.source.label),
+      checkedSources: matchingLabels,
     };
   }
 
@@ -523,6 +729,11 @@
     dltPrize,
     ssqPrize,
     verifyTicket,
+    parseSinaList,
+    parseSinaLatestList,
+    readSinaPrizeAmounts,
+    fetchSinaRecent,
+    fetchSinaLatest,
     loadSource,
     fetchLatestDraws,
     generateTicket,

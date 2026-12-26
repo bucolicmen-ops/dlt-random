@@ -19,6 +19,7 @@
   const verifyNumbers = document.getElementById("verify-numbers");
   const verifyHits = document.getElementById("verify-hits");
   const verifyPrize = document.getElementById("verify-prize");
+  const verifyAmount = document.getElementById("verify-amount");
   const verifyNote = document.getElementById("verify-note");
 
   let inFlight = false;
@@ -216,7 +217,7 @@
     if (result.checkedSources.length > 1) {
       sourceLine.append("最新一期已与其他可用镜像交叉核对。");
     }
-    sourceLine.append("公开镜像按日同步，可能有延迟；开奖号码以");
+    sourceLine.append("数据源更新可能有延迟；开奖号码以");
     addLink(sourceLine, game.officialUrl, "官方开奖公告");
     sourceLine.append("为准。");
     fragment.appendChild(sourceLine);
@@ -280,6 +281,9 @@
     verifyPrize.hidden = true;
     verifyPrize.className = "verify-prize";
     verifyPrize.textContent = "";
+    verifyAmount.hidden = true;
+    verifyAmount.className = "verify-amount";
+    verifyAmount.textContent = "";
     verifyNote.classList.remove("is-error");
     verifyNote.textContent = "";
   }
@@ -296,11 +300,14 @@
     verifyPrize.hidden = true;
     verifyPrize.className = "verify-prize";
     verifyPrize.textContent = "";
+    verifyAmount.hidden = true;
+    verifyAmount.className = "verify-amount";
+    verifyAmount.textContent = "";
     verifyNote.classList.remove("is-error");
     verifyNote.textContent = `正在获取${game.name}最新开奖结果…`;
   }
 
-  function showVerificationResult(latest, outcome, game) {
+  function showVerificationResult(latest, outcome, game, prizeAmount) {
     verifyPanel.hidden = false;
     verifyVerdict.hidden = false;
     verifyVerdict.className =
@@ -322,14 +329,30 @@
     verifyPrize.textContent = outcome.isWinner
       ? "中奖等级：" + outcome.prizeLabel
       : "中奖等级：未中奖";
+    verifyAmount.hidden = false;
+    if (!outcome.isWinner) {
+      verifyAmount.className = "verify-amount is-lose";
+      verifyAmount.textContent = "单注中奖金额：0 元";
+    } else if (Number.isFinite(prizeAmount)) {
+      verifyAmount.className = "verify-amount is-win";
+      verifyAmount.textContent =
+        "单注中奖金额：" + prizeAmount.toLocaleString("zh-CN") + " 元";
+    } else {
+      verifyAmount.className = "verify-amount is-pending";
+      verifyAmount.textContent = "单注中奖金额：暂未公布";
+    }
 
     const specialNote =
       game.id === "dlt"
-        ? "奖级仅按基础游戏规则计算，不含追加投注、派奖等特别规定。"
-        : "奖级仅按基础奖级规则计算，不含福运奖等特别规定及派奖活动。";
+        ? "奖级和金额按基础游戏规则计算（税前），不含追加投注、派奖等特别规定。"
+        : "奖级和金额按基础奖级规则计算（税前），不含福运奖等特别规定及派奖活动。";
     verifyNote.classList.remove("is-error");
     verifyNote.textContent =
       "按点击时最新已开奖期核对；" + specialNote + "开奖结果以官方为准。";
+    if (outcome.isWinner && !Number.isFinite(prizeAmount)) {
+      verifyNote.textContent +=
+        " 本期单注奖金明细尚未公布，请稍后再次点「验奖」刷新。";
+    }
   }
 
   function showVerificationError(error) {
@@ -344,6 +367,9 @@
     verifyPrize.hidden = true;
     verifyPrize.className = "verify-prize";
     verifyPrize.textContent = "";
+    verifyAmount.hidden = true;
+    verifyAmount.className = "verify-amount";
+    verifyAmount.textContent = "";
     verifyNote.classList.add("is-error");
     verifyNote.textContent =
       "验证失败：" +
@@ -417,10 +443,21 @@
     setActivity("verify");
     showVerificationLoading(game);
     try {
-      const feed = await core.fetchLatestDraws(gameId);
-      const latest = feed.draws[0];
+      let latest;
+      let prizeAmounts = null;
+      try {
+        const latestFeed = await core.fetchSinaLatest(gameId);
+        latest = latestFeed.draw;
+        prizeAmounts = latestFeed.prizeAmounts;
+      } catch (primaryError) {
+        const fallbackFeed = await core.fetchLatestDraws(gameId);
+        latest = fallbackFeed.draws[0];
+      }
       const outcome = core.verifyTicket(saved.ticket, latest, gameId);
-      showVerificationResult(latest, outcome, game);
+      const prizeAmount = outcome.isWinner
+        ? prizeAmounts && prizeAmounts[outcome.prizeLevel]
+        : 0;
+      showVerificationResult(latest, outcome, game, prizeAmount);
     } catch (error) {
       console.error(error);
       showVerificationError(error);

@@ -14,9 +14,12 @@
 
 - 开奖期数、开奖日期、开奖号码；
 - 始终按点击时最新已开奖期核对，无需等待下一期；显示具体命中了哪些号码，以及「中奖等级：X等奖」或「未中奖」；
+- 显示单注中奖金额（基本投注、税前）；未中奖显示 0 元。若该期奖金明细尚未公布，显示「单注中奖金额：暂未公布」；
 - 验证不修改、不覆盖已保存的号码。
 
-大乐透按 2026 年新规则的七个奖级判断（13 种中奖条件）；双色球按基础奖级规则判断（不含福运奖等特别规定）。两彩种均不计算追加投注、派奖或奖金金额，实际结果以官方公告为准。
+大乐透按 2026 年新规则的七个奖级判断（13 种中奖条件）；双色球按基础奖级规则判断（不含福运奖等特别规定）。两彩种均不计算追加投注、派奖等附加奖金，实际结果以官方公告为准。
+
+验奖优先读取[新浪彩票](https://lottery.sina.com.cn/)的公开 JSONP 接口（含最新开奖与奖级奖金明细）；若该源不可用，则回退到前述开奖镜像，此时可能只能判定奖级、无法取得金额。
 
 奖级条件参考：[中国体育彩票超级大乐透游戏规则](https://www.lottery.gov.cn/xxgk/tzggz/20201127/2172410.html?source=search)、[中国福利彩票双色球游戏规则](https://www.cwl.gov.cn/html5/c/2026/01/29/493452.shtml)。
 
@@ -45,14 +48,14 @@
 
 ## 数据来源与限制
 
-官方接口不向普通网页返回 CORS 响应头，浏览器不能直接读取；本 PWA 不使用后端代理，因此改用允许跨域读取的公开镜像。
+官方接口不向普通网页返回 CORS 响应头，浏览器不能直接读取；本 PWA 不使用后端代理，改走公开的跨域数据渠道。
 
-- **大乐透**：优先读取 [dorgunsheep-cloud/dlt-pages](https://github.com/dorgunsheep-cloud/dlt-pages) 的公告核对数据（195 KB）和 [musketeer0/lottery-data](https://github.com/musketeer0/lottery-data)（14 KB）；两者都失败时加载 [terry2010/china-lottery-caipiao-data](https://github.com/terry2010/china-lottery-caipiao-data) 的全量 DLT 数据（1.9 MB）。
-- **双色球**：优先读取 [xbsheng/lottery](https://github.com/xbsheng/lottery) 的近期数据（535 KB）和 terry2010 的全量 SSQ 数据（2.3 MB）；两者都失败时加载 musketeer0 的备源。
+- **开奖号码与奖金明细**：优先读取[新浪彩票公开接口](https://lottery.sina.com.cn/)的 JSONP（大乐透 `lottoType=201`、双色球 `lottoType=101`，取最近 30 期中的最新 20 期；奖级和单注金额来自该期详情）。
+- **备用镜像**：新浪源失败时，大乐透读取 [dorgunsheep-cloud/dlt-pages](https://github.com/dorgunsheep-cloud/dlt-pages) 和 [musketeer0/lottery-data](https://github.com/musketeer0/lottery-data)，双色球读取 [xbsheng/lottery](https://github.com/xbsheng/lottery) 和 [terry2010/china-lottery-caipiao-data](https://github.com/terry2010/china-lottery-caipiao-data)；两者都失败时再尝试各自的备用源。
 
-页面每次读取一个彩种的两个主镜像，取最新一期较新的一个，并核对相同期号的号码是否一致。2026-12-26 已核对：大乐透第 26128～26147 期、双色球第 2026129～2026148 期，与官方接口一致。
+多个来源都返回同一期时，页面会核对号码是否一致；若新一期开奖公告尚未发布，奖金明细暂时为空，验奖会显示「单注中奖金额：暂未公布」，再次验奖即可读取后续更新。
 
-**限制：**这些是第三方公开镜像，按日更新，不是实时开奖接口。刚开奖后可能短暂仍是上一期；页面会明确显示「数据截至第 xxxxx 期」。开奖号码以[中国体彩网](https://www.lottery.gov.cn/kj/kjlb.html?dlt)和[中国福利彩票](https://www.cwl.gov.cn/ygkj/wqkjgg/ssq/)为准。
+**限制：**新浪和备用镜像均为第三方公开渠道；新浪通常在开奖后较快更新，但不保证与官方实时一致，备用镜像按日更新。页面会明确显示「数据截至第 xxxxx 期」，开奖号码以[中国体彩网](https://www.lottery.gov.cn/kj/kjlb.html?dlt)和[中国福利彩票](https://www.cwl.gov.cn/ygkj/wqkjgg/ssq/)为准。
 
 ## 本地测试
 
