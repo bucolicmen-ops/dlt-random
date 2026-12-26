@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#f4ecdf" />
+    <meta name="color-scheme" content="light" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="大乐透随机一注" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta
+      name="description"
+      content="读取公开开奖镜像的最新 20 期大乐透数据，按位置建池并随机生成一注号码。"
+    />
+    <title>大乐透随机一注</title>
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="icons/icon-180.png" />
+    <link rel="icon" type="image/png" sizes="32x32" href="icons/icon-32.png" />
+    <link rel="stylesheet" href="style.css" />
+    <script src="core.js" defer></script>
+    <script src="app.js" defer></script>
+  </head>
+  <body>
+    <main class="app">
+      <header class="masthead">
+        <div>
+          <p class="kicker">超级大乐透</p>
+          <h1>随机一注</h1>
+        </div>
+        <span class="stamp" aria-hidden="true">最新<br />20 期</span>
+      </header>
+
+      <section class="ticket" aria-label="随机号码">
+        <p class="overline">前区 5 个 · 后区 2 个</p>
+        <div
+          id="number"
+          class="number"
+          role="status"
+          aria-live="polite"
+          aria-atomic="true"
+        >
+          <span class="placeholder">正在读取…</span>
+        </div>
+        <p id="status" class="status" aria-live="polite">
+          正在核验最新 20 期开奖数据…
+        </p>
+      </section>
+
+      <div class="actions">
+        <button id="redraw" class="redraw" type="button" disabled>读取中…</button>
+        <p class="hint">每次抽取都会重新读取最新的 20 期数据</p>
+      </div>
+
+      <p class="install-note">
+        iPhone 安装：用 Safari 打开本页 → 点「分享」→「添加到主屏幕」
+      </p>
+
+      <details class="basis">
+        <summary>查看这一注的计算依据</summary>
+        <div id="basis-content" class="basis-content"></div>
+      </details>
+
+      <footer>
+        号码仅按指定规则随机生成，不代表中奖预测。请理性购彩。
+      </footer>
+    </main>
+  </body>
+</html>
