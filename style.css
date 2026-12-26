@@ -412,11 +412,6 @@ a:focus-visible {
   background: rgba(118, 107, 98, 0.11);
 }
 
-.verdict.is-pending {
-  color: #66501b;
-  background: rgba(170, 127, 20, 0.14);
-}
-
 .verify-facts {
   display: flex;
   flex-wrap: wrap;

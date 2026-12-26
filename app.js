@@ -300,24 +300,6 @@
     verifyNote.textContent = `正在获取${game.name}最新开奖结果…`;
   }
 
-  function showVerificationPending(latest) {
-    verifyPanel.hidden = false;
-    verifyVerdict.hidden = false;
-    verifyVerdict.className = "verdict is-pending";
-    verifyVerdict.textContent = "尚无新开奖结果";
-    verifyIssue.textContent = "第 " + latest.issue + " 期";
-    verifyDate.textContent = latest.date;
-    verifyNumbers.textContent = core.formatTicket(latest);
-    verifyHits.textContent = "";
-    verifyPrize.hidden = true;
-    verifyPrize.className = "verify-prize";
-    verifyPrize.textContent = "";
-    verifyNote.classList.remove("is-error");
-    verifyNote.textContent =
-      "当前最新开奖期仍与生成号码时的数据期相同，可能尚未开奖，或公开镜像尚未更新。" +
-      "请等新一期开奖数据更新后再点「验奖」；开奖结果以官方为准。";
-  }
-
   function showVerificationResult(latest, outcome, game) {
     verifyPanel.hidden = false;
     verifyVerdict.hidden = false;
@@ -437,12 +419,8 @@
     try {
       const feed = await core.fetchLatestDraws(gameId);
       const latest = feed.draws[0];
-      if (latest.issue === saved.draws[0].issue) {
-        showVerificationPending(latest);
-      } else {
-        const outcome = core.verifyTicket(saved.ticket, latest, gameId);
-        showVerificationResult(latest, outcome, game);
-      }
+      const outcome = core.verifyTicket(saved.ticket, latest, gameId);
+      showVerificationResult(latest, outcome, game);
     } catch (error) {
       console.error(error);
       showVerificationError(error);
