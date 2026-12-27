@@ -125,7 +125,7 @@ test("SSQ selects the latest 20 official draws", () => {
   assert.equal(draws.at(-1).issue, "2026129");
 });
 
-test("SSQ builds six red pools plus one blue pool with the same filtering", () => {
+test("SSQ keeps singletons and applies its seven position ranges", () => {
   const pools = core.buildPools(
     core.selectLatestDraws(ssqRows.slice().reverse(), 20, SSQ),
     SSQ
@@ -133,17 +133,31 @@ test("SSQ builds six red pools plus one blue pool with the same filtering", () =
   assert.deepEqual(
     pools.map((pool) => pool.pool),
     [
-      [1, 2, 4, 7, 9, 10],
-      [9, 10, 11, 13, 15],
-      [10, 13, 16, 17, 19],
-      [14, 15, 16, 17, 21, 22],
-      [18, 21, 23, 25, 31],
-      [29, 30, 32, 33],
-      [2, 5, 8, 10, 12, 13, 14],
+      [2, 3, 4, 5, 7],
+      [6, 7, 8, 9, 10, 11, 13, 14],
+      [6, 7, 9, 10, 11, 13, 15, 16],
+      [14, 15, 16, 17, 19, 20, 21, 22],
+      [22, 23, 24, 25, 26, 27, 29],
+      [26, 27, 28, 29, 30, 31],
+      [2, 3, 5, 8, 10],
     ]
   );
-  assert.deepEqual(pools[0].removed, [3, 5]);
-  assert.deepEqual(pools[6].removed, [1, 3, 11, 15]);
+  assert.ok(pools.every((pool) => pool.keepSingletons));
+  assert.deepEqual(
+    pools.map((pool) => pool.range),
+    [
+      { min: 2, max: 7 },
+      { min: 6, max: 14 },
+      { min: 6, max: 16 },
+      { min: 14, max: 22 },
+      { min: 22, max: 29 },
+      { min: 24, max: 31 },
+      { min: 2, max: 10 },
+    ]
+  );
+  assert.deepEqual(pools[0].removedByRange, [1, 9, 10]);
+  assert.deepEqual(pools[6].removedByRange, [1, 11, 12, 13, 14, 15]);
+  assert.ok(pools.every((pool) => pool.removedByFrequency.length === 0));
   assert.equal(pools.length, 7);
   assert.equal(pools[6].name, "蓝球");
   for (const pool of pools) {
@@ -151,8 +165,11 @@ test("SSQ builds six red pools plus one blue pool with the same filtering", () =
       pool.counts.reduce((sum, [, frequency]) => sum + frequency, 0),
       20
     );
-    assert.ok(pool.pool.every((n) => pool.counts.find(([v]) => v === n)[1] >= 2));
-    assert.ok(pool.removed.every((n) => pool.counts.find(([v]) => v === n)[1] === 1));
+    assert.ok(
+      pool.pool.every(
+        (number) => number >= pool.range.min && number <= pool.range.max
+      )
+    );
   }
 });
 
@@ -162,9 +179,9 @@ test("SSQ draws six reds and one blue, formats correctly", () => {
     SSQ
   );
   const ticket = core.pickTicket(pools, (length) => length - 1, SSQ);
-  assert.deepEqual(ticket.front, [10, 15, 19, 22, 31, 33]);
-  assert.deepEqual(ticket.back, [14]);
-  assert.equal(core.formatTicket(ticket), "10 15 19 22 31 33   14");
+  assert.deepEqual(ticket.front, [7, 14, 16, 22, 29, 31]);
+  assert.deepEqual(ticket.back, [10]);
+  assert.equal(core.formatTicket(ticket), "07 14 16 22 29 31   10");
 });
 
 test("SSQ rejects the whole attempt when red picks collide", () => {
@@ -173,15 +190,15 @@ test("SSQ rejects the whole attempt when red picks collide", () => {
     SSQ
   );
   const choices = [
-    4, 0, 0, 0, 0, 0, 0, // first attempt: P1 and P2 both pick 9
-    0, 0, 0, 0, 0, 0, 0, // second attempt: 01 09 10 14 18 29 + 02
+    0, 0, 0, 0, 0, 0, 0, // first attempt: P2 and P3 both pick 6
+    0, 1, 0, 0, 0, 0, 0, // second attempt: 02 07 06 14 22 26 + 02
   ];
   let index = 0;
   const ticket = core.pickTicket(pools, () => choices[index++], SSQ);
   assert.equal(index, 14);
-  assert.deepEqual(ticket.front, [1, 9, 10, 14, 18, 29]);
+  assert.deepEqual(ticket.front, [2, 6, 7, 14, 22, 26]);
   assert.deepEqual(ticket.back, [2]);
-  assert.equal(core.formatTicket(ticket), "01 09 10 14 18 29   02");
+  assert.equal(core.formatTicket(ticket), "02 06 07 14 22 26   02");
 });
 
 test("both games: 500 random draws are valid and match the requested format", () => {

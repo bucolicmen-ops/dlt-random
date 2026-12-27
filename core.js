@@ -198,7 +198,16 @@
       backMax: 16,
       overline: "红球 6 个 · 蓝球 1 个",
       officialUrl: "https://www.cwl.gov.cn/ygkj/wqkjgg/ssq/",
-      keepSingletonsAt: [],
+      keepSingletonsAt: [0, 1, 2, 3, 4, 5, 6],
+      allowedRanges: [
+        { min: 2, max: 7 },
+        { min: 6, max: 14 },
+        { min: 6, max: 16 },
+        { min: 14, max: 22 },
+        { min: 22, max: 29 },
+        { min: 24, max: 31 },
+        { min: 2, max: 10 },
+      ],
       primarySourceCount: 2,
       poolNames: [
         "红球第 1 位",
