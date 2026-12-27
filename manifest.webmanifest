@@ -1,13 +1,13 @@
 {
   "name": "随手一注",
   "short_name": "随手一注",
-  "description": "读取最新 20 期大乐透或双色球开奖数据，按位置建池并随机生成一注号码。",
+  "description": "大乐透按最新 20 期位置池随机，双色球按固定号码范围随机；每次只生成一注。",
   "lang": "zh-CN",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#f4ecdf",
-  "theme_color": "#f4ecdf",
+  "background_color": "#0b1511",
+  "theme_color": "#0b1511",
   "icons": [
     {
       "src": "icons/icon-192.png",
@@ -26,14 +26,14 @@
     {
       "name": "大乐透",
       "short_name": "大乐透",
-      "description": "按最新 20 期随机生成一注大乐透",
+      "description": "按最新 20 期位置池随机生成一注大乐透",
       "url": "./?game=dlt",
       "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }]
     },
     {
       "name": "双色球",
       "short_name": "双色球",
-      "description": "按最新 20 期随机生成一注双色球",
+      "description": "按固定号码范围随机生成一注双色球",
       "url": "./?game=ssq",
       "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }]
     }

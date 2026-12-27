@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="lime" x1="18" y1="12" x2="112" y2="118" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#e4ff7a"/>
+      <stop offset="1" stop-color="#b8ef35"/>
+    </linearGradient>
+    <mask id="ticket-cut" maskUnits="userSpaceOnUse" x="0" y="0" width="128" height="128">
+      <rect x="23" y="31" width="82" height="66" rx="14" fill="#fff"/>
+      <circle cx="23" cy="64" r="8.5" fill="#000"/>
+      <circle cx="105" cy="64" r="8.5" fill="#000"/>
+    </mask>
+  </defs>
+  <rect width="128" height="128" fill="url(#lime)"/>
+  <g transform="rotate(-9 64 64)">
+    <rect x="25" y="35" width="82" height="66" rx="14" fill="#07110c" opacity=".15"/>
+    <rect x="23" y="31" width="82" height="66" rx="14" fill="#0c1711" mask="url(#ticket-cut)"/>
+    <path d="M64 43c1.7 11.9 6.7 16.9 18.6 18.6C70.7 63.3 65.7 68.3 64 80.2 62.3 68.3 57.3 63.3 45.4 61.6 57.3 59.9 62.3 54.9 64 43Z" fill="#d9ff54"/>
+    <path d="M41 86.5h4.7M50 86.5h2.2M56 86.5h9.8M70.5 86.5h4M79 86.5h7.5" stroke="#d9ff54" stroke-width="1.7" stroke-linecap="round" opacity=".78"/>
+  </g>
+</svg>

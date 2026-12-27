@@ -6,114 +6,146 @@
       name="viewport"
       content="width=device-width, initial-scale=1, viewport-fit=cover"
     />
-    <meta name="theme-color" content="#f4ecdf" />
-    <meta name="color-scheme" content="light" />
+    <meta name="theme-color" content="#0b1511" />
+    <meta name="color-scheme" content="dark" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="随手一注" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta
       name="description"
-      content="读取公开开奖镜像的最新 20 期大乐透或双色球数据，按位置建池并随机生成一注号码。"
+      content="大乐透按最新 20 期位置池随机，双色球按固定号码范围随机；每次只生成一注，不预测中奖号码。"
     />
     <title>随手一注 · 大乐透</title>
     <link rel="manifest" href="manifest.webmanifest" />
     <link rel="apple-touch-icon" href="icons/icon-180.png" />
+    <link rel="icon" type="image/svg+xml" href="icons/logo.svg" />
     <link rel="icon" type="image/png" sizes="32x32" href="icons/icon-32.png" />
     <link rel="stylesheet" href="style.css" />
     <script src="core.js" defer></script>
     <script src="app.js" defer></script>
   </head>
   <body>
+    <div class="ambient" aria-hidden="true"></div>
+
     <main class="app">
       <header class="masthead">
-        <div>
-          <p id="kicker" class="kicker">超级大乐透</p>
-          <h1>随手一注</h1>
-        </div>
-        <span class="stamp" aria-hidden="true">最新<br />20 期</span>
+        <a class="brand" href="./" aria-label="随手一注首页">
+          <img
+            class="brand-mark"
+            src="icons/logo.svg"
+            width="60"
+            height="60"
+            alt=""
+          />
+          <span class="brand-copy">
+            <span id="kicker" class="kicker">超级大乐透</span>
+            <h1 class="wordmark">随手一注</h1>
+          </span>
+        </a>
+        <p class="masthead-note" aria-hidden="true">JUST<br />ONE</p>
       </header>
 
-      <nav class="game-tabs" aria-label="选择彩种">
-        <button
-          class="game-tab"
-          type="button"
-          data-game="dlt"
-          aria-pressed="false"
-        >
-          大乐透
-        </button>
-        <button
-          class="game-tab"
-          type="button"
-          data-game="ssq"
-          aria-pressed="false"
-        >
-          双色球
-        </button>
-      </nav>
+      <div class="workspace">
+        <section class="play" aria-label="抽号">
+          <nav class="game-tabs" aria-label="选择彩种">
+            <button
+              class="game-tab"
+              type="button"
+              data-game="dlt"
+              aria-pressed="false"
+            >
+              <span class="tab-name">大乐透</span>
+              <span class="tab-meta">5 + 2</span>
+            </button>
+            <button
+              class="game-tab"
+              type="button"
+              data-game="ssq"
+              aria-pressed="false"
+            >
+              <span class="tab-name">双色球</span>
+              <span class="tab-meta">6 + 1</span>
+            </button>
+          </nav>
 
-      <section class="ticket" aria-label="随机号码">
-        <p id="overline" class="overline">前区 5 个 · 后区 2 个</p>
-        <div
-          id="number"
-          class="number"
-          role="status"
-          aria-live="polite"
-          aria-atomic="true"
-        >
-          <span class="placeholder">点击「再抽一注」</span>
-        </div>
-        <p id="status" class="status" aria-live="polite">
-          尚未抽取 · 点击「再抽一注」读取最新 20 期并抽号
-        </p>
-      </section>
+          <section class="ticket" aria-label="随机号码">
+            <div class="ticket-head">
+              <p id="overline" class="overline">前区 5 个 · 后区 2 个</p>
+              <span class="ticket-tag" aria-hidden="true">单式 · 一注</span>
+            </div>
 
-      <div class="actions">
-        <div class="action-buttons">
-          <button id="redraw" class="redraw" type="button">再抽一注</button>
-          <button id="verify" class="verify" type="button" disabled>
-            验奖
-          </button>
-        </div>
-        <p class="hint">「再抽一注」才会读取最新 20 期并换号；验奖不会改变号码</p>
+            <div
+              id="number"
+              class="number"
+              role="status"
+              aria-live="polite"
+              aria-atomic="true"
+            >
+              <span class="placeholder">点击「再抽一注」</span>
+            </div>
+
+            <div class="ticket-foot">
+              <p id="status" class="status" aria-live="polite">
+                尚未抽取 · 点击「再抽一注」读取最新 20 期并抽号
+              </p>
+              <span class="ticket-serial" aria-hidden="true">NO. 001</span>
+            </div>
+          </section>
+
+          <div class="actions">
+            <div class="action-buttons">
+              <button id="redraw" class="redraw" type="button">再抽一注</button>
+              <button id="verify" class="verify" type="button" disabled>
+                验奖
+              </button>
+            </div>
+            <p class="hint">点「再抽一注」才会换号；「验奖」不会改变当前号码。</p>
+          </div>
+
+          <section id="verify-panel" class="verify-panel" aria-live="polite" hidden>
+            <div class="verify-head">
+              <p class="verify-kicker">开奖核对</p>
+              <span id="verify-verdict" class="verdict" hidden></span>
+            </div>
+
+            <dl class="verify-facts">
+              <div>
+                <dt>开奖期数</dt>
+                <dd id="verify-issue">—</dd>
+              </div>
+              <div>
+                <dt>开奖日期</dt>
+                <dd id="verify-date">—</dd>
+              </div>
+            </dl>
+
+            <p class="verify-label">开奖号码</p>
+            <p id="verify-numbers" class="verify-numbers">—</p>
+            <p id="verify-hits" class="verify-hits"></p>
+            <p id="verify-prize" class="verify-prize" hidden></p>
+            <p id="verify-amount" class="verify-amount" hidden></p>
+            <p id="verify-note" class="verify-note"></p>
+          </section>
+        </section>
+
+        <aside class="rail" aria-label="说明与安装">
+          <p class="install-note">
+            <strong>iPhone 安装</strong>
+            <span>用 Safari 打开本页 → 点「分享」→「添加到主屏幕」</span>
+          </p>
+
+          <details class="basis">
+            <summary>查看这一注的计算依据</summary>
+            <div id="basis-content" class="basis-content"></div>
+          </details>
+
+          <footer>
+            <span class="footer-brand">随手一注</span>
+            <span>号码仅按指定规则随机生成，不代表中奖预测。<br />请理性购彩。</span>
+          </footer>
+        </aside>
       </div>
-
-      <section id="verify-panel" class="verify-panel" aria-live="polite" hidden>
-        <div class="verify-head">
-          <p class="verify-kicker">开奖核对</p>
-          <span id="verify-verdict" class="verdict" hidden></span>
-        </div>
-        <dl class="verify-facts">
-          <div>
-            <dt>开奖期数</dt>
-            <dd id="verify-issue">—</dd>
-          </div>
-          <div>
-            <dt>开奖日期</dt>
-            <dd id="verify-date">—</dd>
-          </div>
-        </dl>
-        <p class="verify-label">开奖号码</p>
-        <p id="verify-numbers" class="verify-numbers">—</p>
-        <p id="verify-hits" class="verify-hits"></p>
-        <p id="verify-prize" class="verify-prize" hidden></p>
-        <p id="verify-amount" class="verify-amount" hidden></p>
-        <p id="verify-note" class="verify-note"></p>
-      </section>
-
-      <p class="install-note">
-        iPhone 安装：用 Safari 打开本页 → 点「分享」→「添加到主屏幕」
-      </p>
-
-      <details class="basis">
-        <summary>查看这一注的计算依据</summary>
-        <div id="basis-content" class="basis-content"></div>
-      </details>
-
-      <footer>
-        号码仅按指定规则随机生成，不代表中奖预测。请理性购彩。
-      </footer>
     </main>
   </body>
 </html>

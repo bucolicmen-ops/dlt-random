@@ -1,4 +1,4 @@
-const CACHE_NAME = "dlt-pwa-shell-v20";
+const CACHE_NAME = "dlt-pwa-shell-v21";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -6,6 +6,7 @@ const APP_SHELL = [
   "./core.js",
   "./app.js",
   "./manifest.webmanifest",
+  "./icons/logo.svg",
   "./icons/icon-180.png",
   "./icons/icon-192.png",
   "./icons/icon-512.png",
