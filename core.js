@@ -198,7 +198,7 @@
       backMax: 16,
       overline: "红球 6 个 · 蓝球 1 个",
       officialUrl: "https://www.cwl.gov.cn/ygkj/wqkjgg/ssq/",
-      keepSingletonsAt: [0, 1, 2, 3, 4, 5, 6],
+      rangeOnly: true,
       allowedRanges: [
         { min: 2, max: 7 },
         { min: 6, max: 14 },
@@ -299,6 +299,18 @@
 
   function buildPools(draws, gameInput = GAMES.dlt) {
     const game = resolveGame(gameInput);
+    if (game.rangeOnly) {
+      return game.poolNames.map((name, index) => {
+        const range = (game.allowedRanges || [])[index];
+        if (!range) fail(`“${name}”没有号码范围，停止生成`);
+        const pool = [];
+        for (let number = range.min; number <= range.max; number += 1) {
+          pool.push(number);
+        }
+        if (pool.length === 0) fail(`“${name}”号码范围为空，停止生成`);
+        return { name, pool, range, rangeOnly: true };
+      });
+    }
     if (!Array.isArray(draws) || draws.length === 0) {
       fail("没有可用于建池的开奖记录");
     }
@@ -757,8 +769,19 @@
   }
 
   async function generateTicket(gameInput = "dlt") {
+    const game = resolveGame(gameInput);
+    if (game.rangeOnly) {
+      const pools = buildPools(null, game);
+      const ticket = pickTicket(pools, secureRandomIndex, game);
+      return {
+        game,
+        rangeOnly: true,
+        pools,
+        ticket,
+        formatted: formatTicket(ticket),
+      };
+    }
     const feed = await fetchLatestDraws(gameInput);
-    const game = feed.game;
     const pools = buildPools(feed.draws, game);
     const ticket = pickTicket(pools, secureRandomIndex, game);
     const formatted = formatTicket(ticket);

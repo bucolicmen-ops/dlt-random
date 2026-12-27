@@ -60,18 +60,22 @@
   }
 
   function isUsableSavedResult(saved, game) {
-    return (
+    const hasTicketAndPools = (
       saved &&
       saved.ticket &&
       Array.isArray(saved.ticket.front) &&
       Array.isArray(saved.ticket.back) &&
       saved.ticket.front.length === game.frontCount &&
       saved.ticket.back.length === game.backCount &&
+      Array.isArray(saved.pools) &&
+      saved.pools.length === game.poolNames.length
+    );
+    if (!hasTicketAndPools) return false;
+    if (saved.rangeOnly) return true;
+    return Boolean(
       Array.isArray(saved.draws) &&
       saved.draws.length === core.DRAW_COUNT &&
       saved.draws[0] &&
-      Array.isArray(saved.pools) &&
-      saved.pools.length === game.poolNames.length &&
       saved.source &&
       saved.source.label &&
       saved.source.repo
@@ -94,14 +98,17 @@
   function rememberResult(result) {
     savedResults[result.game.id] = {
       ticket: result.ticket,
-      draws: result.draws,
+      draws: result.draws || [],
       pools: result.pools,
-      source: {
-        id: result.source.id,
-        label: result.source.label,
-        repo: result.source.repo,
-      },
-      checkedSources: result.checkedSources,
+      source: result.source
+        ? {
+            id: result.source.id,
+            label: result.source.label,
+            repo: result.source.repo,
+          }
+        : null,
+      checkedSources: result.checkedSources || [],
+      rangeOnly: Boolean(result.rangeOnly),
       formatted: result.formatted,
       generatedAt: new Date().toISOString(),
     };
@@ -204,7 +211,67 @@
     parent.appendChild(link);
   }
 
+  function renderRangeOnlyBasis(result) {
+    const game = result.game;
+    const fragment = document.createDocumentFragment();
+
+    const sourceLine = document.createElement("p");
+    sourceLine.append(
+      "双色球只按固定号码范围抽号：不再读取最近开奖记录，也不按号码出现次数筛选。开奖号码以"
+    );
+    addLink(sourceLine, game.officialUrl, "官方开奖公告");
+    sourceLine.append("为准。");
+    fragment.appendChild(sourceLine);
+
+    const method = document.createElement("p");
+    method.textContent =
+      "号码范围依据最近 100 期（2026049–2026148）各位置覆盖率约 60% 的连续区间设定。" +
+      "每个位置从范围内的全部整数中等概率抽 1 个；红球 6 码不能重复，出现重复则整组重抽。";
+    fragment.appendChild(method);
+
+    const list = document.createElement("div");
+    list.className = "pool-list";
+    for (const pool of result.pools) {
+      const row = document.createElement("div");
+      row.className = "pool-row";
+
+      const name = document.createElement("div");
+      name.className = "pool-name";
+      name.textContent = pool.name;
+
+      const detail = document.createElement("div");
+      detail.className = "pool-detail";
+
+      const kept = document.createElement("div");
+      kept.className = "pool-kept";
+      kept.textContent = pool.pool
+        .map((number) => String(number).padStart(2, "0"))
+        .join("  ");
+
+      const removed = document.createElement("div");
+      removed.className = "pool-removed";
+      removed.textContent =
+        "固定范围（" +
+        String(pool.range.min).padStart(2, "0") +
+        "–" +
+        String(pool.range.max).padStart(2, "0") +
+        "）· 共 " +
+        pool.pool.length +
+        " 个号码";
+
+      detail.append(kept, removed);
+      row.append(name, detail);
+      list.appendChild(row);
+    }
+    fragment.appendChild(list);
+    basisContent.replaceChildren(fragment);
+  }
+
   function renderBasis(result) {
+    if (result.rangeOnly) {
+      renderRangeOnlyBasis(result);
+      return;
+    }
     const game = result.game;
     const latest = result.draws[0];
     const oldest = result.draws[result.draws.length - 1];
@@ -460,17 +527,26 @@
 
   function showSavedOrIdle(gameId) {
     hideVerification();
+    const game = core.GAMES[gameId];
     const saved = getSavedResult(gameId);
     if (saved) {
       renderTicket(saved);
       renderBasis(saved);
       statusEl.classList.remove("is-error");
-      const latest = saved.draws[0];
-      statusEl.textContent =
-        "上次生成 · 第 " + latest.issue + " 期 · " + latest.date + " · 公开镜像";
+      if (saved.rangeOnly) {
+        statusEl.textContent = "上次生成 · 双色球 · 固定号码范围";
+      } else {
+        const latest = saved.draws[0];
+        statusEl.textContent =
+          "上次生成 · 第 " + latest.issue + " 期 · " + latest.date + " · 公开镜像";
+      }
       return true;
     }
-    showIdleState("尚未抽取 · 点击「再抽一注」读取最新 20 期并抽号");
+    showIdleState(
+      game.rangeOnly
+        ? "尚未抽取 · 点击「再抽一注」按固定号码范围抽号"
+        : "尚未抽取 · 点击「再抽一注」读取最新 20 期并抽号"
+    );
     return false;
   }
 
@@ -482,7 +558,9 @@
     setActivity("draw");
     hideVerification();
     statusEl.classList.remove("is-error");
-    statusEl.textContent = `正在获取${game.name}最新 20 期开奖数据…`;
+    statusEl.textContent = game.rangeOnly
+      ? `正在按固定号码范围抽取${game.name}…`
+      : `正在获取${game.name}最新 20 期开奖数据…`;
     if (!previous) {
       setNumber("正在读取…", "placeholder");
       basisContent.replaceChildren();
@@ -493,20 +571,25 @@
       rememberResult(result);
       renderTicket(result);
       renderBasis(result);
-      const latest = result.draws[0];
-      statusEl.textContent =
-        "本次生成 · 第 " + latest.issue + " 期 · " + latest.date + " · 公开镜像";
+      if (result.rangeOnly) {
+        statusEl.textContent = "本次生成 · 双色球 · 固定号码范围";
+      } else {
+        const latest = result.draws[0];
+        statusEl.textContent =
+          "本次生成 · 第 " + latest.issue + " 期 · " + latest.date + " · 公开镜像";
+      }
     } catch (error) {
       console.error(error);
       statusEl.classList.add("is-error");
       const reason = (error && error.message) || "请检查网络";
+      const failureLabel = game.rangeOnly ? "生成失败" : "获取失败";
       if (previous) {
         statusEl.textContent =
-          "获取失败：" + reason + " · 仍显示上次生成的号码";
+          failureLabel + "：" + reason + " · 仍显示上次生成的号码";
       } else {
         statusEl.textContent =
-          "获取失败：" + reason + "，请点「再抽一注」重试";
-        setNumber("获取失败", "placeholder");
+          failureLabel + "：" + reason + "，请点「再抽一注」重试";
+        setNumber(failureLabel, "placeholder");
         basisContent.replaceChildren();
       }
     } finally {
