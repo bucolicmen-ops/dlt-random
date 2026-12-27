@@ -33,7 +33,7 @@ test("DLT selects exactly the latest 20 draws", () => {
   assert.deepEqual(draws[0].back, [5, 12]);
 });
 
-test("DLT keeps singletons inside the new position ranges", () => {
+test("DLT keeps front singletons inside ranges but filters back singletons", () => {
   const pools = core.buildPools(
     core.selectLatestDraws(fromOfficialDlt(dltRows), 20, DLT),
     DLT
@@ -46,14 +46,17 @@ test("DLT keeps singletons inside the new position ranges", () => {
       [14, 15, 16, 17, 18, 20, 21],
       [21, 23, 24, 25, 26, 27, 28, 29],
       [26, 27, 28, 29, 31, 32, 33],
-      [1, 2, 3, 4, 5, 6, 7, 8, 9],
-      [4, 5, 6, 7, 8, 9, 10, 11, 12],
+      [1, 2, 3, 4, 5, 6, 9],
+      [5, 8, 9, 10, 11, 12],
     ]
   );
-  assert.ok(pools.every((pool) => pool.keepSingletons));
+  assert.ok(pools.slice(0, 5).every((pool) => pool.keepSingletons));
+  assert.ok(pools.slice(5).every((pool) => !pool.keepSingletons));
   assert.deepEqual(pools[0].removedByRange, [10, 11, 13]);
   assert.deepEqual(pools[0].removed, [10, 11, 13]);
   assert.deepEqual(pools[0].removedByFrequency, []);
+  assert.deepEqual(pools[5].removedByFrequency, [7, 8]);
+  assert.deepEqual(pools[6].removedByFrequency, [4, 6, 7]);
   for (const pool of pools) {
     assert.equal(
       pool.counts.reduce((sum, [, frequency]) => sum + frequency, 0),
@@ -88,14 +91,14 @@ test("DLT rejects the whole attempt when front picks collide", () => {
   );
   const choices = [
     0, 0, 6, 0, 0, 0, 0, // first attempt: positions 3 and 4 both pick 21
-    0, 0, 0, 0, 0, 0, 0, // second attempt: 01 06 14 21 26 + 01 04
+    0, 0, 0, 0, 0, 0, 0, // second attempt: 01 06 14 21 26 + 01 05
   ];
   let index = 0;
   const ticket = core.pickTicket(pools, () => choices[index++], DLT);
   assert.equal(index, 14);
   assert.deepEqual(ticket.front, [1, 6, 14, 21, 26]);
-  assert.deepEqual(ticket.back, [1, 4]);
-  assert.equal(core.formatTicket(ticket), "01 06 14 21 26   01 04");
+  assert.deepEqual(ticket.back, [1, 5]);
+  assert.equal(core.formatTicket(ticket), "01 06 14 21 26   01 05");
 });
 
 test("SSQ selects the latest 20 official draws", () => {

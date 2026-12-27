@@ -227,6 +227,12 @@
       .filter((pool) => pool.keepSingletons)
       .map((pool) => pool.name);
     const rangedPools = result.pools.filter((pool) => pool.range);
+    const frontKeepsSingletons = result.pools
+      .slice(0, game.frontCount)
+      .every((pool) => pool.keepSingletons);
+    const backFiltersSingletons = result.pools
+      .slice(game.frontCount)
+      .every((pool) => !pool.keepSingletons);
     let filterRule;
     if (keepAllNames.length === result.pools.length && rangedPools.length) {
       filterRule =
@@ -234,6 +240,13 @@
     } else if (keepAllNames.length === result.pools.length) {
       filterRule =
         "本彩种各位置不再剔除只出现 1 次的号码，所有出现过的号码都进入随机池。";
+    } else if (
+      game.id === "dlt" &&
+      frontKeepsSingletons &&
+      backFiltersSingletons
+    ) {
+      filterRule =
+        "大乐透前区各位置保留只出现 1 次的号码；后区两位只保留出现至少 2 次的号码，出现 1 次的剔除。";
     } else if (keepAllNames.length > 0) {
       filterRule = `${keepAllNames.join("、")}保留只出现 1 次的号码；其余位置只保留出现至少 2 次的号码，出现 1 次的剔除。`;
     } else {

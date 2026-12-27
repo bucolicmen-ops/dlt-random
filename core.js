@@ -164,7 +164,7 @@
       backMax: 12,
       overline: "前区 5 个 · 后区 2 个",
       officialUrl: "https://www.lottery.gov.cn/kj/kjlb.html?dlt",
-      keepSingletonsAt: [0, 1, 2, 3, 4, 5, 6],
+      keepSingletonsAt: [0, 1, 2, 3, 4],
       allowedRanges: [
         { min: 1, max: 5 },
         { min: 6, max: 14 },
