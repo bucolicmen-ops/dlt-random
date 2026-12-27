@@ -165,6 +165,15 @@
       overline: "前区 5 个 · 后区 2 个",
       officialUrl: "https://www.lottery.gov.cn/kj/kjlb.html?dlt",
       keepSingletonsAt: [0, 1, 2, 3, 4, 5, 6],
+      allowedRanges: [
+        { min: 1, max: 5 },
+        { min: 6, max: 14 },
+        { min: 14, max: 22 },
+        { min: 21, max: 29 },
+        { min: 26, max: 33 },
+        null,
+        null,
+      ],
       primarySourceCount: 2,
       poolNames: [
         "前区第 1 位",
@@ -297,19 +306,42 @@
         (a, b) => a[0] - b[0]
       );
       const keepSingletons = (game.keepSingletonsAt || []).includes(index);
-      const pool = keepSingletons
+      const basePool = keepSingletons
         ? counts.map(([number]) => number)
         : counts
             .filter(([, frequency]) => frequency >= 2)
             .map(([number]) => number);
-      const removed = keepSingletons
+      const range = (game.allowedRanges || [])[index] || null;
+      const pool = range
+        ? basePool.filter(
+            (number) => number >= range.min && number <= range.max
+          )
+        : basePool;
+      const removedByFrequency = keepSingletons
         ? []
         : counts
             .filter(([, frequency]) => frequency === 1)
             .map(([number]) => number);
+      const removedByRange = range
+        ? counts
+            .map(([number]) => number)
+            .filter((number) => number < range.min || number > range.max)
+        : [];
+      const removed = Array.from(
+        new Set(removedByFrequency.concat(removedByRange))
+      ).sort((a, b) => a - b);
 
       if (pool.length === 0) fail(`“${name}”过滤后没有号码，停止生成`);
-      return { name, counts, pool, removed, keepSingletons };
+      return {
+        name,
+        counts,
+        pool,
+        removed,
+        removedByFrequency,
+        removedByRange,
+        keepSingletons,
+        range,
+      };
     });
   }
 

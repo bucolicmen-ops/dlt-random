@@ -226,17 +226,36 @@
     const keepAllNames = result.pools
       .filter((pool) => pool.keepSingletons)
       .map((pool) => pool.name);
-    const filterRule =
-      keepAllNames.length === result.pools.length
-        ? "本彩种各位置不再剔除只出现 1 次的号码，所有出现过的号码都进入随机池。"
-        : keepAllNames.length > 0
-          ? `${keepAllNames.join("、")}保留只出现 1 次的号码；其余位置只保留出现至少 2 次的号码，出现 1 次的剔除。`
-          : "只保留出现至少 2 次的号码，出现 1 次的剔除。";
+    const rangedPools = result.pools.filter((pool) => pool.range);
+    let filterRule;
+    if (keepAllNames.length === result.pools.length && rangedPools.length) {
+      filterRule =
+        "各位置不再因只出现 1 次而剔除号码，但会按各位置号码范围排除范围外号码。";
+    } else if (keepAllNames.length === result.pools.length) {
+      filterRule =
+        "本彩种各位置不再剔除只出现 1 次的号码，所有出现过的号码都进入随机池。";
+    } else if (keepAllNames.length > 0) {
+      filterRule = `${keepAllNames.join("、")}保留只出现 1 次的号码；其余位置只保留出现至少 2 次的号码，出现 1 次的剔除。`;
+    } else {
+      filterRule = "只保留出现至少 2 次的号码，出现 1 次的剔除。";
+    }
+    const rangeRule = rangedPools.length
+      ? "位置号码范围：" +
+        rangedPools
+          .map(
+            (pool) =>
+              `${pool.name} ${String(pool.range.min).padStart(2, "0")}–` +
+              `${String(pool.range.max).padStart(2, "0")}`
+          )
+          .join("；") +
+        "，范围外的号码剔除。"
+      : "";
     method.textContent =
       `使用第 ${oldest.issue}–${latest.issue} 期（共 ${result.draws.length} 期）。` +
       `${game.name}号码按升序分位：${game.frontLabel}取 ${game.frontCount} 位、` +
       `${game.backLabel}取 ${game.backCount} 位，各位置单独计数。` +
       filterRule +
+      rangeRule +
       "7 个池各等概率抽 1 个；同一区出现重复号则整注重抽。";
     fragment.appendChild(method);
 
@@ -266,19 +285,49 @@
 
       const removed = document.createElement("div");
       removed.className = "pool-removed";
+      const detailBits = [];
+      if (pool.range) {
+        detailBits.push(
+          `范围：${String(pool.range.min).padStart(2, "0")}–` +
+            `${String(pool.range.max).padStart(2, "0")}`
+        );
+        const removedByRange = pool.removedByRange || [];
+        detailBits.push(
+          removedByRange.length
+            ? "范围外剔除：" +
+                removedByRange
+                  .map((number) => String(number).padStart(2, "0"))
+                  .join(" ")
+            : "没有范围外号码"
+        );
+      }
       if (pool.keepSingletons) {
         const singletons = pool.counts
-          .filter(([, frequency]) => frequency === 1)
+          .filter(
+            ([number, frequency]) =>
+              frequency === 1 && pool.pool.includes(number)
+          )
           .map(([number]) => String(number).padStart(2, "0"));
-        removed.textContent = singletons.length
-          ? "保留（仅出现 1 次）：" + singletons.join(" ")
-          : "本位置所有号码均出现至少 2 次";
+        if (singletons.length) {
+          detailBits.push("保留（仅出现 1 次）：" + singletons.join(" "));
+        } else if (!pool.range) {
+          detailBits.push("本位置所有号码均出现至少 2 次");
+        }
       } else {
-        removed.textContent = pool.removed.length
-          ? "已剔除（仅 1 次）：" +
-            pool.removed.map((number) => String(number).padStart(2, "0")).join(" ")
-          : "没有只出现 1 次的号码";
+        const removedByFrequency =
+          pool.removedByFrequency || pool.removed || [];
+        if (removedByFrequency.length) {
+          detailBits.push(
+            "已剔除（仅 1 次）：" +
+              removedByFrequency
+                .map((number) => String(number).padStart(2, "0"))
+                .join(" ")
+          );
+        } else {
+          detailBits.push("没有只出现 1 次的号码");
+        }
       }
+      removed.textContent = detailBits.join("；");
 
       detail.append(kept, removed);
       row.append(name, detail);
