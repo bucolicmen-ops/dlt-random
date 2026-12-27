@@ -164,6 +164,7 @@
       backMax: 12,
       overline: "前区 5 个 · 后区 2 个",
       officialUrl: "https://www.lottery.gov.cn/kj/kjlb.html?dlt",
+      keepSingletonsAt: [0, 1, 2, 3, 4, 5, 6],
       primarySourceCount: 2,
       poolNames: [
         "前区第 1 位",
@@ -188,6 +189,7 @@
       backMax: 16,
       overline: "红球 6 个 · 蓝球 1 个",
       officialUrl: "https://www.cwl.gov.cn/ygkj/wqkjgg/ssq/",
+      keepSingletonsAt: [],
       primarySourceCount: 2,
       poolNames: [
         "红球第 1 位",
@@ -294,15 +296,20 @@
       const counts = Array.from(counters[index].entries()).sort(
         (a, b) => a[0] - b[0]
       );
-      const pool = counts
-        .filter(([, frequency]) => frequency >= 2)
-        .map(([number]) => number);
-      const removed = counts
-        .filter(([, frequency]) => frequency === 1)
-        .map(([number]) => number);
+      const keepSingletons = (game.keepSingletonsAt || []).includes(index);
+      const pool = keepSingletons
+        ? counts.map(([number]) => number)
+        : counts
+            .filter(([, frequency]) => frequency >= 2)
+            .map(([number]) => number);
+      const removed = keepSingletons
+        ? []
+        : counts
+            .filter(([, frequency]) => frequency === 1)
+            .map(([number]) => number);
 
       if (pool.length === 0) fail(`“${name}”过滤后没有号码，停止生成`);
-      return { name, counts, pool, removed };
+      return { name, counts, pool, removed, keepSingletons };
     });
   }
 

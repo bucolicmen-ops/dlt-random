@@ -33,7 +33,7 @@ test("DLT selects exactly the latest 20 draws", () => {
   assert.deepEqual(draws[0].back, [5, 12]);
 });
 
-test("DLT builds seven position pools and keeps only frequency >= 2", () => {
+test("DLT keeps every number that appeared, including single occurrences", () => {
   const pools = core.buildPools(
     core.selectLatestDraws(fromOfficialDlt(dltRows), 20, DLT),
     DLT
@@ -41,23 +41,26 @@ test("DLT builds seven position pools and keeps only frequency >= 2", () => {
   assert.deepEqual(
     pools.map((pool) => pool.pool),
     [
-      [1, 2, 3, 13],
-      [4, 6, 11, 12, 13, 23],
-      [17, 18, 20, 24],
-      [17, 18, 24, 25, 26],
-      [29, 31, 32, 33, 34, 35],
-      [1, 2, 3, 4, 5, 6, 9],
-      [5, 8, 9, 10, 11, 12],
+      [1, 2, 3, 4, 5, 10, 11, 13],
+      [2, 4, 6, 7, 8, 9, 11, 12, 13, 15, 16, 17, 23],
+      [6, 8, 10, 11, 12, 14, 15, 16, 17, 18, 20, 21, 24, 25, 28],
+      [17, 18, 19, 21, 23, 24, 25, 26, 27, 28, 29, 30, 31],
+      [19, 25, 26, 27, 28, 29, 31, 32, 33, 34, 35],
+      [1, 2, 3, 4, 5, 6, 7, 8, 9],
+      [4, 5, 6, 7, 8, 9, 10, 11, 12],
     ]
   );
-  assert.deepEqual(pools[0].removed, [4, 5, 10, 11]);
+  assert.ok(pools.every((pool) => pool.keepSingletons));
+  assert.deepEqual(pools[0].removed, []);
   for (const pool of pools) {
     assert.equal(
       pool.counts.reduce((sum, [, frequency]) => sum + frequency, 0),
       20
     );
-    assert.ok(pool.pool.every((n) => pool.counts.find(([v]) => v === n)[1] >= 2));
-    assert.ok(pool.removed.every((n) => pool.counts.find(([v]) => v === n)[1] === 1));
+    assert.deepEqual(
+      pool.pool,
+      pool.counts.map(([number]) => number)
+    );
   }
 });
 
@@ -67,9 +70,9 @@ test("DLT draws, sorts and formats with three spaces", () => {
     DLT
   );
   const ticket = core.pickTicket(pools, (length) => length - 1, DLT);
-  assert.deepEqual(ticket.front, [13, 23, 24, 26, 35]);
+  assert.deepEqual(ticket.front, [13, 23, 28, 31, 35]);
   assert.deepEqual(ticket.back, [9, 12]);
-  assert.equal(core.formatTicket(ticket), "13 23 24 26 35   09 12");
+  assert.equal(core.formatTicket(ticket), "13 23 28 31 35   09 12");
 });
 
 test("DLT rejects the whole attempt when front picks collide", () => {
@@ -78,15 +81,15 @@ test("DLT rejects the whole attempt when front picks collide", () => {
     DLT
   );
   const choices = [
-    0, 1, 0, 0, 1, 1, 1, // first attempt: position 3 and 4 both 17
-    0, 1, 0, 3, 1, 1, 1, // second attempt: valid
+    1, 0, 0, 0, 0, 0, 0, // first attempt: positions 1 and 2 both pick 2
+    0, 0, 0, 0, 0, 0, 0, // second attempt: 01 02 06 17 19 + 01 04
   ];
   let index = 0;
   const ticket = core.pickTicket(pools, () => choices[index++], DLT);
   assert.equal(index, 14);
-  assert.deepEqual(ticket.front, [1, 6, 17, 25, 31]);
-  assert.deepEqual(ticket.back, [2, 8]);
-  assert.equal(core.formatTicket(ticket), "01 06 17 25 31   02 08");
+  assert.deepEqual(ticket.front, [1, 2, 6, 17, 19]);
+  assert.deepEqual(ticket.back, [1, 4]);
+  assert.equal(core.formatTicket(ticket), "01 02 06 17 19   01 04");
 });
 
 test("SSQ selects the latest 20 official draws", () => {

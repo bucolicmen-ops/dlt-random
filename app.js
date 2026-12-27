@@ -223,11 +223,20 @@
     fragment.appendChild(sourceLine);
 
     const method = document.createElement("p");
+    const keepAllNames = result.pools
+      .filter((pool) => pool.keepSingletons)
+      .map((pool) => pool.name);
+    const filterRule =
+      keepAllNames.length === result.pools.length
+        ? "本彩种各位置不再剔除只出现 1 次的号码，所有出现过的号码都进入随机池。"
+        : keepAllNames.length > 0
+          ? `${keepAllNames.join("、")}保留只出现 1 次的号码；其余位置只保留出现至少 2 次的号码，出现 1 次的剔除。`
+          : "只保留出现至少 2 次的号码，出现 1 次的剔除。";
     method.textContent =
       `使用第 ${oldest.issue}–${latest.issue} 期（共 ${result.draws.length} 期）。` +
       `${game.name}号码按升序分位：${game.frontLabel}取 ${game.frontCount} 位、` +
       `${game.backLabel}取 ${game.backCount} 位，各位置单独计数。` +
-      "只保留出现至少 2 次的号码，出现 1 次的剔除。" +
+      filterRule +
       "7 个池各等概率抽 1 个；同一区出现重复号则整注重抽。";
     fragment.appendChild(method);
 
@@ -246,8 +255,9 @@
 
       const kept = document.createElement("div");
       kept.className = "pool-kept";
+      const poolSet = new Set(pool.pool);
       kept.textContent = pool.counts
-        .filter(([, frequency]) => frequency >= 2)
+        .filter(([number]) => poolSet.has(number))
         .map(
           ([number, frequency]) =>
             String(number).padStart(2, "0") + "×" + frequency
@@ -256,10 +266,19 @@
 
       const removed = document.createElement("div");
       removed.className = "pool-removed";
-      removed.textContent = pool.removed.length
-        ? "已剔除（仅 1 次）：" +
-          pool.removed.map((number) => String(number).padStart(2, "0")).join(" ")
-        : "没有只出现 1 次的号码";
+      if (pool.keepSingletons) {
+        const singletons = pool.counts
+          .filter(([, frequency]) => frequency === 1)
+          .map(([number]) => String(number).padStart(2, "0"));
+        removed.textContent = singletons.length
+          ? "保留（仅出现 1 次）：" + singletons.join(" ")
+          : "本位置所有号码均出现至少 2 次";
+      } else {
+        removed.textContent = pool.removed.length
+          ? "已剔除（仅 1 次）：" +
+            pool.removed.map((number) => String(number).padStart(2, "0")).join(" ")
+          : "没有只出现 1 次的号码";
+      }
 
       detail.append(kept, removed);
       row.append(name, detail);
