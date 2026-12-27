@@ -262,7 +262,7 @@
           )
           .join("；") +
         "，范围外的号码剔除。"
-      : "";
+      : "所有位置不设号码范围。";
     method.textContent =
       `使用第 ${oldest.issue}–${latest.issue} 期（共 ${result.draws.length} 期）。` +
       `${game.name}号码按升序分位：${game.frontLabel}取 ${game.frontCount} 位、` +
