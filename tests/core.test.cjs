@@ -43,7 +43,7 @@ test("DLT keeps singletons only at positions 2-4, with ranges applied", () => {
     [
       [1, 2, 3, 13],
       [6, 7, 8, 9, 11, 12, 13],
-      [14, 15, 16, 17, 18, 20, 21],
+      [6, 8, 10, 11, 12, 14, 15, 16, 17, 18, 20, 21, 24, 25, 28],
       [21, 23, 24, 25, 26, 27, 28, 29],
       [29, 31, 32, 33, 34, 35],
       [1, 2, 3, 4, 5, 6, 9],
@@ -55,7 +55,9 @@ test("DLT keeps singletons only at positions 2-4, with ranges applied", () => {
     [false, true, true, true, false, false, false]
   );
   assert.equal(pools[0].range, null);
+  assert.equal(pools[2].range, null);
   assert.equal(pools[4].range, null);
+  assert.deepEqual(pools[2].removedByRange, []);
   assert.deepEqual(pools[0].removedByFrequency, [4, 5, 10, 11]);
   assert.deepEqual(pools[0].removedByRange, []);
   assert.deepEqual(pools[1].removedByRange, [2, 4, 15, 16, 17, 23]);
@@ -84,7 +86,7 @@ test("DLT draws, sorts and formats with three spaces", () => {
     core.selectLatestDraws(fromOfficialDlt(dltRows), 20, DLT),
     DLT
   );
-  const choices = [0, 6, 6, 7, 5, 6, 5];
+  const choices = [0, 6, 11, 7, 5, 6, 5];
   let index = 0;
   const ticket = core.pickTicket(pools, () => choices[index++], DLT);
   assert.equal(index, 7);
@@ -99,15 +101,15 @@ test("DLT rejects the whole attempt when front picks collide", () => {
     DLT
   );
   const choices = [
-    0, 0, 6, 0, 0, 0, 0, // first attempt: positions 3 and 4 both pick 21
-    0, 0, 0, 0, 0, 0, 0, // second attempt: 01 06 14 21 29 + 01 05
+    0, 0, 0, 0, 0, 0, 0, // first attempt: positions 2 and 3 both pick 6
+    0, 6, 11, 7, 5, 6, 5, // second attempt: 01 13 21 29 35 + 09 12
   ];
   let index = 0;
   const ticket = core.pickTicket(pools, () => choices[index++], DLT);
   assert.equal(index, 14);
-  assert.deepEqual(ticket.front, [1, 6, 14, 21, 29]);
-  assert.deepEqual(ticket.back, [1, 5]);
-  assert.equal(core.formatTicket(ticket), "01 06 14 21 29   01 05");
+  assert.deepEqual(ticket.front, [1, 13, 21, 29, 35]);
+  assert.deepEqual(ticket.back, [9, 12]);
+  assert.equal(core.formatTicket(ticket), "01 13 21 29 35   09 12");
 });
 
 test("SSQ selects the latest 20 official draws", () => {

@@ -168,7 +168,7 @@
       allowedRanges: [
         null,
         { min: 6, max: 14 },
-        { min: 14, max: 22 },
+        null,
         { min: 21, max: 29 },
         null,
         null,
