@@ -1,20 +1,60 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
   <defs>
-    <linearGradient id="lime" x1="18" y1="12" x2="112" y2="118" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#e4ff7a"/>
-      <stop offset="1" stop-color="#b8ef35"/>
+    <linearGradient id="bg" x1="16" y1="8" x2="112" y2="124" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#24553f"/>
+      <stop offset="1" stop-color="#143528"/>
     </linearGradient>
-    <mask id="ticket-cut" maskUnits="userSpaceOnUse" x="0" y="0" width="128" height="128">
-      <rect x="23" y="31" width="82" height="66" rx="14" fill="#fff"/>
-      <circle cx="23" cy="64" r="8.5" fill="#000"/>
-      <circle cx="105" cy="64" r="8.5" fill="#000"/>
+    <linearGradient id="coral" x1="32" y1="26" x2="72" y2="100" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#ffa074"/>
+      <stop offset="1" stop-color="#ef5e3e"/>
+    </linearGradient>
+    <linearGradient id="cream" x1="52" y1="24" x2="106" y2="104" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#fffaf0"/>
+      <stop offset="1" stop-color="#eee4cb"/>
+    </linearGradient>
+    <mask id="notch" maskUnits="userSpaceOnUse" x="44" y="24" width="66" height="82">
+      <rect x="49" y="28" width="56" height="74" rx="12" fill="#fff"/>
+      <circle cx="49" cy="65" r="6" fill="#000"/>
+      <circle cx="105" cy="65" r="6" fill="#000"/>
     </mask>
   </defs>
-  <rect width="128" height="128" fill="url(#lime)"/>
-  <g transform="rotate(-9 64 64)">
-    <rect x="25" y="35" width="82" height="66" rx="14" fill="#07110c" opacity=".15"/>
-    <rect x="23" y="31" width="82" height="66" rx="14" fill="#0c1711" mask="url(#ticket-cut)"/>
-    <path d="M64 43c1.7 11.9 6.7 16.9 18.6 18.6C70.7 63.3 65.7 68.3 64 80.2 62.3 68.3 57.3 63.3 45.4 61.6 57.3 59.9 62.3 54.9 64 43Z" fill="#d9ff54"/>
-    <path d="M41 86.5h4.7M50 86.5h2.2M56 86.5h9.8M70.5 86.5h4M79 86.5h7.5" stroke="#d9ff54" stroke-width="1.7" stroke-linecap="round" opacity=".78"/>
+
+  <rect width="128" height="128" fill="url(#bg)"/>
+  <circle cx="103" cy="18" r="46" fill="#fff" opacity=".045"/>
+
+  <g transform="rotate(-15 51 65)">
+    <rect x="27" y="32" width="48" height="67" rx="10" fill="#0c281d" opacity=".28"/>
+    <rect x="24" y="28" width="48" height="67" rx="10" fill="url(#coral)"/>
+    <circle cx="48" cy="45" r="4.2" fill="#fff5dd"/>
+    <path
+      d="M33 82h30"
+      stroke="#6e2817"
+      stroke-width="1.5"
+      stroke-linecap="round"
+      stroke-dasharray="0.1 5"
+      opacity=".5"
+    />
+  </g>
+
+  <g transform="rotate(11 76 65)">
+    <rect x="52" y="31" width="56" height="74" rx="12" fill="#0c281d" opacity=".3"/>
+    <rect
+      x="49"
+      y="28"
+      width="56"
+      height="74"
+      rx="12"
+      fill="url(#cream)"
+      mask="url(#notch)"
+    />
+    <circle cx="77" cy="44" r="4.4" fill="#1e533e"/>
+    <path
+      d="M62 83h30"
+      stroke="#2a4e3e"
+      stroke-width="1.5"
+      stroke-linecap="round"
+      stroke-dasharray="0.1 5"
+      opacity=".5"
+    />
   </g>
 </svg>
