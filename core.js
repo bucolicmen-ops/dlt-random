@@ -165,15 +165,7 @@
       overline: "前区 5 个 · 后区 2 个",
       officialUrl: "https://www.lottery.gov.cn/kj/kjlb.html?dlt",
       keepSingletonsAt: [1, 2, 3],
-      allowedRanges: [
-        null,
-        { min: 6, max: 14 },
-        null,
-        { min: 21, max: 29 },
-        null,
-        null,
-        null,
-      ],
+      dynamicRangeAt: [1, 3],
       primarySourceCount: 2,
       poolNames: [
         "前区第 1 位",
@@ -363,7 +355,13 @@
         : counts
             .filter(([, frequency]) => frequency >= 2)
             .map(([number]) => number);
-      const range = (game.allowedRanges || [])[index] || null;
+      const range = (game.dynamicRangeAt || []).includes(index)
+        ? chooseDynamicRange(
+            counters[index],
+            draws.length,
+            index < game.frontCount ? game.frontMax : game.backMax
+          )
+        : (game.allowedRanges || [])[index] || null;
       const pool = range
         ? basePool.filter(
             (number) => number >= range.min && number <= range.max

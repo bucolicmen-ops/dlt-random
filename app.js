@@ -390,6 +390,9 @@
     } else {
       filterRule = "只保留出现至少 2 次的号码，出现 1 次的剔除。";
     }
+    const hasDynamicRange = rangedPools.some(
+      (pool) => Number.isFinite(pool.range.hits) && Number.isFinite(pool.range.total)
+    );
     const rangeRule = rangedPools.length
       ? "位置号码范围：" +
         rangedPools
@@ -399,7 +402,10 @@
               `${String(pool.range.max).padStart(2, "0")}`
           )
           .join("；") +
-        "，范围外的号码剔除。"
+        "，范围外的号码剔除。" +
+        (hasDynamicRange
+          ? " 范围按最新 20 期该位置的出现分布动态计算，每次「再抽一注」都会重新计算。"
+          : "")
       : "所有位置不设号码范围。";
     method.textContent =
       `使用第 ${oldest.issue}–${latest.issue} 期（共 ${result.draws.length} 期）。` +
@@ -438,9 +444,13 @@
       removed.className = "pool-removed";
       const detailBits = [];
       if (pool.range) {
-        detailBits.push(
+        const rangeText =
           `范围：${String(pool.range.min).padStart(2, "0")}–` +
-            `${String(pool.range.max).padStart(2, "0")}`
+          `${String(pool.range.max).padStart(2, "0")}`;
+        detailBits.push(
+          Number.isFinite(pool.range.hits) && Number.isFinite(pool.range.total)
+            ? `${rangeText}（近 ${pool.range.total} 期覆盖 ${pool.range.hits}/${pool.range.total}，${pool.range.percent}%）`
+            : rangeText
         );
         const removedByRange = pool.removedByRange || [];
         detailBits.push(
