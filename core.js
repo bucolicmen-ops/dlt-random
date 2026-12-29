@@ -167,6 +167,7 @@
       officialUrl: "https://www.lottery.gov.cn/kj/kjlb.html?dlt",
       keepSingletonsAt: [1, 2, 3],
       dynamicRangeAt: [1, 3],
+      rangeDrawCount: 100,
       primarySourceCount: 2,
       poolNames: [
         "前区第 1 位",
@@ -193,6 +194,7 @@
       officialUrl: "https://www.cwl.gov.cn/ygkj/wqkjgg/ssq/",
       rangeOnly: true,
       dynamicRanges: true,
+      rangeDrawCount: 20,
       primarySourceCount: 2,
       poolNames: [
         "红球第 1 位",
@@ -820,7 +822,10 @@
 
   async function generateTicket(gameInput = "dlt") {
     const game = resolveGame(gameInput);
-    const history = await fetchLatestDraws(gameInput, RANGE_DRAW_COUNT);
+    const history = await fetchLatestDraws(
+      gameInput,
+      game.rangeDrawCount || RANGE_DRAW_COUNT
+    );
     const draws = history.draws.slice(0, DRAW_COUNT);
     const pools = buildPools(draws, game, history.draws);
     const ticket = pickTicket(pools, secureRandomIndex, game);

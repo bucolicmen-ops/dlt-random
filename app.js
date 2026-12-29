@@ -637,7 +637,9 @@
       return true;
     }
     showIdleState(
-      `尚未抽取 · 点击「再抽一注」读取最新 ${core.RANGE_DRAW_COUNT} 期并抽号`
+      `尚未抽取 · 点击「再抽一注」读取最新 ${
+        game.rangeDrawCount || core.RANGE_DRAW_COUNT
+      } 期并抽号`
     );
     return false;
   }
@@ -652,10 +654,14 @@
     statusEl.classList.remove("is-error");
     statusEl.textContent =
       game.dynamicRanges || (game.dynamicRangeAt || []).length
-        ? `正在获取${game.name}最新 ${core.RANGE_DRAW_COUNT} 期并计算动态范围…`
+        ? `正在获取${game.name}最新 ${
+            game.rangeDrawCount || core.RANGE_DRAW_COUNT
+          } 期并计算动态范围…`
         : game.rangeOnly
           ? `正在按固定号码范围抽取${game.name}…`
-          : `正在获取${game.name}最新 ${core.RANGE_DRAW_COUNT} 期开奖数据…`;
+          : `正在获取${game.name}最新 ${
+              game.rangeDrawCount || core.RANGE_DRAW_COUNT
+            } 期开奖数据…`;
     if (!previous) {
       setNumber("正在读取…", "placeholder");
       basisContent.replaceChildren();
