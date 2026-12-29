@@ -71,7 +71,7 @@
       saved.pools.length === game.poolNames.length
     );
     if (!hasTicketAndPools) return false;
-    if (saved.rangeOnly) return true;
+    if (saved.rangeOnly && !saved.dynamicRanges) return true;
     return Boolean(
       Array.isArray(saved.draws) &&
       saved.draws.length === core.DRAW_COUNT &&
@@ -109,6 +109,7 @@
         : null,
       checkedSources: result.checkedSources || [],
       rangeOnly: Boolean(result.rangeOnly),
+      dynamicRanges: Boolean(result.dynamicRanges),
       formatted: result.formatted,
       generatedAt: new Date().toISOString(),
     };
@@ -267,9 +268,79 @@
     basisContent.replaceChildren(fragment);
   }
 
+  function renderDynamicRangeBasis(result) {
+    const game = result.game;
+    const latest = result.draws[0];
+    const oldest = result.draws[result.draws.length - 1];
+    const fragment = document.createDocumentFragment();
+
+    const sourceLine = document.createElement("p");
+    sourceLine.append("数据截至第 " + latest.issue + " 期（" + latest.date + "）。来源：");
+    addLink(sourceLine, result.source.repo, result.source.label);
+    sourceLine.append("。");
+    if (result.checkedSources.length > 1) {
+      sourceLine.append("最新一期已与其他可用镜像交叉核对。");
+    }
+    sourceLine.append("数据源更新可能有延迟；开奖号码以");
+    addLink(sourceLine, game.officialUrl, "官方开奖公告");
+    sourceLine.append("为准。");
+    fragment.appendChild(sourceLine);
+
+    const method = document.createElement("p");
+    method.textContent =
+      `使用第 ${oldest.issue}–${latest.issue} 期（共 ${result.draws.length} 期）。` +
+      "双色球每个位置按该位置最近 20 期的号码分布，选取覆盖率最接近 60% 的连续号码区间（并列时取更短的范围）；" +
+      "区间内的全部整数等概率入池，不按出现次数筛选。每次「再抽一注」都会用最新 20 期重新计算。";
+    fragment.appendChild(method);
+
+    const list = document.createElement("div");
+    list.className = "pool-list";
+    for (const pool of result.pools) {
+      const row = document.createElement("div");
+      row.className = "pool-row";
+
+      const name = document.createElement("div");
+      name.className = "pool-name";
+      name.textContent = pool.name;
+
+      const detail = document.createElement("div");
+      detail.className = "pool-detail";
+
+      const kept = document.createElement("div");
+      kept.className = "pool-kept";
+      kept.textContent = pool.pool
+        .map((number) => String(number).padStart(2, "0"))
+        .join("  ");
+
+      const removed = document.createElement("div");
+      removed.className = "pool-removed";
+      removed.textContent =
+        "区间 " +
+        String(pool.range.min).padStart(2, "0") +
+        "–" +
+        String(pool.range.max).padStart(2, "0") +
+        " · 近 20 期覆盖 " +
+        pool.range.hits +
+        "/" +
+        pool.range.total +
+        "（" +
+        pool.range.percent +
+        "%）· 共 " +
+        pool.pool.length +
+        " 个号码";
+
+      detail.append(kept, removed);
+      row.append(name, detail);
+      list.appendChild(row);
+    }
+    fragment.appendChild(list);
+    basisContent.replaceChildren(fragment);
+  }
+
   function renderBasis(result) {
     if (result.rangeOnly) {
-      renderRangeOnlyBasis(result);
+      if (result.dynamicRanges) renderDynamicRangeBasis(result);
+      else renderRangeOnlyBasis(result);
       return;
     }
     const game = result.game;
@@ -533,19 +604,22 @@
       renderTicket(saved);
       renderBasis(saved);
       statusEl.classList.remove("is-error");
-      if (saved.rangeOnly) {
+      if (saved.rangeOnly && !saved.dynamicRanges) {
         statusEl.textContent = "上次生成 · 双色球 · 固定号码范围";
       } else {
         const latest = saved.draws[0];
         statusEl.textContent =
-          "上次生成 · 第 " + latest.issue + " 期 · " + latest.date + " · 公开镜像";
+          "上次生成 · 第 " + latest.issue + " 期 · " + latest.date + " · " +
+          (saved.dynamicRanges ? "动态范围" : "公开镜像");
       }
       return true;
     }
     showIdleState(
-      game.rangeOnly
-        ? "尚未抽取 · 点击「再抽一注」按固定号码范围抽号"
-        : "尚未抽取 · 点击「再抽一注」读取最新 20 期并抽号"
+      game.dynamicRanges
+        ? "尚未抽取 · 点击「再抽一注」读取最新 20 期并计算动态范围"
+        : game.rangeOnly
+          ? "尚未抽取 · 点击「再抽一注」按固定号码范围抽号"
+          : "尚未抽取 · 点击「再抽一注」读取最新 20 期并抽号"
     );
     return false;
   }
@@ -558,9 +632,11 @@
     setActivity("draw");
     hideVerification();
     statusEl.classList.remove("is-error");
-    statusEl.textContent = game.rangeOnly
-      ? `正在按固定号码范围抽取${game.name}…`
-      : `正在获取${game.name}最新 20 期开奖数据…`;
+    statusEl.textContent = game.dynamicRanges
+      ? `正在获取${game.name}最新 20 期并计算动态范围…`
+      : game.rangeOnly
+        ? `正在按固定号码范围抽取${game.name}…`
+        : `正在获取${game.name}最新 20 期开奖数据…`;
     if (!previous) {
       setNumber("正在读取…", "placeholder");
       basisContent.replaceChildren();
@@ -571,7 +647,11 @@
       rememberResult(result);
       renderTicket(result);
       renderBasis(result);
-      if (result.rangeOnly) {
+      if (result.dynamicRanges) {
+        const latest = result.draws[0];
+        statusEl.textContent =
+          "本次生成 · 第 " + latest.issue + " 期 · " + latest.date + " · 动态范围";
+      } else if (result.rangeOnly) {
         statusEl.textContent = "本次生成 · 双色球 · 固定号码范围";
       } else {
         const latest = result.draws[0];
@@ -582,7 +662,8 @@
       console.error(error);
       statusEl.classList.add("is-error");
       const reason = (error && error.message) || "请检查网络";
-      const failureLabel = game.rangeOnly ? "生成失败" : "获取失败";
+      const failureLabel =
+        game.rangeOnly && !game.dynamicRanges ? "生成失败" : "获取失败";
       if (previous) {
         statusEl.textContent =
           failureLabel + "：" + reason + " · 仍显示上次生成的号码";

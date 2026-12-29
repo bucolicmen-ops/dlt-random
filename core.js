@@ -199,15 +199,7 @@
       overline: "红球 6 个 · 蓝球 1 个",
       officialUrl: "https://www.cwl.gov.cn/ygkj/wqkjgg/ssq/",
       rangeOnly: true,
-      allowedRanges: [
-        { min: 2, max: 7 },
-        { min: 6, max: 14 },
-        { min: 6, max: 16 },
-        { min: 14, max: 22 },
-        { min: 22, max: 29 },
-        { min: 24, max: 31 },
-        { min: 2, max: 10 },
-      ],
+      dynamicRanges: true,
       primarySourceCount: 2,
       poolNames: [
         "红球第 1 位",
@@ -297,20 +289,37 @@
     return draws;
   }
 
+  function chooseDynamicRange(counter, total, maxNumber) {
+    let best = null;
+    for (let min = 1; min <= maxNumber; min += 1) {
+      let hits = 0;
+      for (let max = min; max <= maxNumber; max += 1) {
+        hits += counter.get(max) || 0;
+        const deviation = Math.abs(hits * 5 - total * 3);
+        const width = max - min + 1;
+        if (
+          !best ||
+          deviation < best.deviation ||
+          (deviation === best.deviation &&
+            (width < best.width ||
+              (width === best.width && min < best.min)))
+        ) {
+          best = { min, max, hits, deviation, width };
+        }
+      }
+    }
+    if (!best) fail("无法根据最近开奖数据计算号码范围");
+    return {
+      min: best.min,
+      max: best.max,
+      hits: best.hits,
+      total,
+      percent: Math.round((best.hits / total) * 100),
+    };
+  }
+
   function buildPools(draws, gameInput = GAMES.dlt) {
     const game = resolveGame(gameInput);
-    if (game.rangeOnly) {
-      return game.poolNames.map((name, index) => {
-        const range = (game.allowedRanges || [])[index];
-        if (!range) fail(`“${name}”没有号码范围，停止生成`);
-        const pool = [];
-        for (let number = range.min; number <= range.max; number += 1) {
-          pool.push(number);
-        }
-        if (pool.length === 0) fail(`“${name}”号码范围为空，停止生成`);
-        return { name, pool, range, rangeOnly: true };
-      });
-    }
     if (!Array.isArray(draws) || draws.length === 0) {
       fail("没有可用于建池的开奖记录");
     }
@@ -319,6 +328,28 @@
     for (const draw of draws) {
       draw.front.concat(draw.back).forEach((number, index) => {
         counters[index].set(number, (counters[index].get(number) || 0) + 1);
+      });
+    }
+
+    if (game.rangeOnly) {
+      const ranges = game.dynamicRanges
+        ? counters.map((counter, index) =>
+            chooseDynamicRange(
+              counter,
+              draws.length,
+              index < game.frontCount ? game.frontMax : game.backMax
+            )
+          )
+        : game.allowedRanges || [];
+      return game.poolNames.map((name, index) => {
+        const range = ranges[index];
+        if (!range) fail(`“${name}”没有号码范围，停止生成`);
+        const pool = [];
+        for (let number = range.min; number <= range.max; number += 1) {
+          pool.push(number);
+        }
+        if (pool.length === 0) fail(`“${name}”号码范围为空，停止生成`);
+        return { name, pool, range, rangeOnly: true };
       });
     }
 
@@ -770,22 +801,18 @@
 
   async function generateTicket(gameInput = "dlt") {
     const game = resolveGame(gameInput);
-    if (game.rangeOnly) {
-      const pools = buildPools(null, game);
-      const ticket = pickTicket(pools, secureRandomIndex, game);
-      return {
-        game,
-        rangeOnly: true,
-        pools,
-        ticket,
-        formatted: formatTicket(ticket),
-      };
-    }
     const feed = await fetchLatestDraws(gameInput);
     const pools = buildPools(feed.draws, game);
     const ticket = pickTicket(pools, secureRandomIndex, game);
     const formatted = formatTicket(ticket);
-    return { ...feed, pools, ticket, formatted };
+    return {
+      ...feed,
+      rangeOnly: Boolean(game.rangeOnly),
+      dynamicRanges: Boolean(game.dynamicRanges),
+      pools,
+      ticket,
+      formatted,
+    };
   }
 
   return {
