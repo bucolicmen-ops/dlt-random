@@ -14,7 +14,7 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta
       name="description"
-      content="大乐透按最新 20 期位置池随机，并用最新 100 期动态计算前区 2/4 位范围；双色球按最新 20 期动态计算 65% 范围；每次只生成一注，不预测中奖号码。"
+      content="大乐透按最新 20 期位置池随机，并用最新 100 期动态计算前区 2/4 位范围；双色球按最新 20 期动态计算 65% 范围；每次只生成一注，可把同一注连买 5 期，或切到纯随机对照，不预测中奖号码。"
     />
     <title>随手一注 · 大乐透</title>
     <link rel="manifest" href="manifest.webmanifest" />
@@ -30,7 +30,7 @@
 
     <main class="app">
       <header class="masthead">
-        <a class="brand" href="./" aria-label="随手一注首页">
+        <a class="brand" href="./">
           <img
             class="brand-mark"
             src="icons/logo.svg"
@@ -87,11 +87,22 @@
 
             <div class="ticket-foot">
               <p id="status" class="status" aria-live="polite">
-                尚未抽取 · 点击「再抽一注」读取最新 20 期并抽号
+                尚未抽取 · 点击「再抽一注」开始抽号
               </p>
               <span class="ticket-serial" aria-hidden="true">NO. 001</span>
             </div>
           </section>
+
+          <div class="draw-options" role="group" aria-label="下一注抽取选项">
+            <label class="option-control">
+              <input id="five-periods" type="checkbox" />
+              <span>同一注号码连续买 5 期</span>
+            </label>
+            <label class="option-control">
+              <input id="uniform-mode" type="checkbox" />
+              <span>纯随机对照</span>
+            </label>
+          </div>
 
           <div class="actions">
             <div class="action-buttons">
@@ -100,7 +111,12 @@
                 验奖
               </button>
             </div>
-            <p class="hint">点「再抽一注」才会换号；「验奖」不会改变当前号码。</p>
+            <button id="copy" class="copy" type="button" disabled>
+              复制号码
+            </button>
+            <p class="hint">
+              点「再抽一注」才会换号；「验奖」不会改变当前号码。选项对下一次生成生效。
+            </p>
           </div>
 
           <section id="verify-panel" class="verify-panel" aria-live="polite" hidden>
@@ -109,22 +125,34 @@
               <span id="verify-verdict" class="verdict" hidden></span>
             </div>
 
-            <dl class="verify-facts">
-              <div>
-                <dt>开奖期数</dt>
-                <dd id="verify-issue">—</dd>
-              </div>
-              <div>
-                <dt>开奖日期</dt>
-                <dd id="verify-date">—</dd>
-              </div>
-            </dl>
+            <div id="verify-single">
+              <dl class="verify-facts">
+                <div>
+                  <dt>开奖期数</dt>
+                  <dd id="verify-issue">—</dd>
+                </div>
+                <div>
+                  <dt>开奖日期</dt>
+                  <dd id="verify-date">—</dd>
+                </div>
+              </dl>
 
-            <p class="verify-label">开奖号码</p>
-            <p id="verify-numbers" class="verify-numbers">—</p>
-            <p id="verify-hits" class="verify-hits"></p>
-            <p id="verify-prize" class="verify-prize" hidden></p>
-            <p id="verify-amount" class="verify-amount" hidden></p>
+              <p class="verify-label">开奖号码</p>
+              <p id="verify-numbers" class="verify-numbers">—</p>
+              <p id="verify-hits" class="verify-hits"></p>
+              <p id="verify-prize" class="verify-prize" hidden></p>
+              <p id="verify-amount" class="verify-amount" hidden></p>
+            </div>
+
+            <div id="verify-multi" hidden>
+              <p id="verify-multi-summary" class="verify-multi-summary"></p>
+              <ol
+                id="verify-periods"
+                class="verify-periods"
+                aria-label="5期票逐期结果"
+              ></ol>
+            </div>
+
             <p id="verify-note" class="verify-note"></p>
           </section>
         </section>
@@ -142,7 +170,9 @@
 
           <footer>
             <span class="footer-brand">随手一注</span>
-            <span>号码仅按指定规则随机生成，不代表中奖预测。<br />请理性购彩。</span>
+            <span
+              >号码仅按指定规则随机生成，规则覆盖率不代表中奖概率。<br />请理性购彩。</span
+            >
           </footer>
         </aside>
       </div>

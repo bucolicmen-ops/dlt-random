@@ -2,7 +2,6 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 
 const core = require("../core.js");
-const dltRows = require("./official-latest-20.json");
 const ssqRows = require("./official-ssq-latest-20.json");
 const dltLatest100Rows = require("./official-dlt-latest-100.json");
 
@@ -26,6 +25,7 @@ const dltHistory = core.selectLatestDraws(
   100,
   DLT
 );
+const dltRecent = dltHistory.slice(0, 20);
 const ssqHistory = core.selectLatestDraws(
   ssqRows.slice().reverse(),
   20,
@@ -34,33 +34,33 @@ const ssqHistory = core.selectLatestDraws(
 
 test("DLT selects exactly the latest 20 draws", () => {
   const draws = core.selectLatestDraws(
-    fromOfficialDlt(dltRows).reverse(),
+    fromOfficialDlt(dltLatest100Rows).reverse(),
     20,
     DLT
   );
   assert.equal(draws.length, 20);
-  assert.equal(draws[0].issue, "26147");
-  assert.equal(draws.at(-1).issue, "26128");
-  assert.deepEqual(draws[0].front, [2, 17, 18, 23, 32]);
-  assert.deepEqual(draws[0].back, [5, 12]);
+  assert.equal(draws[0].issue, "26149");
+  assert.equal(draws.at(-1).issue, "26130");
+  assert.deepEqual(draws[0].front, [1, 15, 18, 23, 33]);
+  assert.deepEqual(draws[0].back, [6, 7]);
 });
 
 test("DLT derives P2/P4 60% ranges from the latest 100 draws", () => {
   const pools = core.buildPools(
-    core.selectLatestDraws(fromOfficialDlt(dltRows), 20, DLT),
+    dltRecent,
     DLT,
     dltHistory
   );
   assert.deepEqual(
     pools.map((pool) => pool.pool),
     [
-      [1, 2, 3, 13],
-      [11, 12, 13, 15, 16, 17, 23],
-      [6, 8, 10, 11, 12, 14, 15, 16, 17, 18, 20, 21, 24, 25, 28],
+      [1, 2, 4, 13],
+      [10, 11, 12, 13, 15, 16, 17, 23],
+      [6, 8, 10, 11, 12, 15, 16, 17, 18, 20, 21, 23, 24, 25, 28],
       [23, 24, 25, 26, 27, 28, 29, 30, 31],
-      [29, 31, 32, 33, 34, 35],
-      [1, 2, 3, 4, 5, 6, 9],
-      [5, 8, 9, 10, 11, 12],
+      [29, 31, 32, 33, 35],
+      [1, 2, 3, 4, 5, 6],
+      [5, 7, 8, 9, 10, 11, 12],
     ]
   );
   assert.deepEqual(
@@ -82,13 +82,13 @@ test("DLT derives P2/P4 60% ranges from the latest 100 draws", () => {
   assert.deepEqual(
     pools.map((pool) => pool.removedByFrequency),
     [
-      [4, 5, 10, 11],
+      [3, 5, 10, 11],
       [],
       [],
       [],
-      [19, 25, 26, 27, 28],
-      [7, 8],
-      [4, 6, 7],
+      [19, 25, 26, 27, 28, 34],
+      [8, 9],
+      [4, 6],
     ]
   );
   assert.deepEqual(
@@ -121,35 +121,32 @@ test("DLT derives P2/P4 60% ranges from the latest 100 draws", () => {
 
 test("DLT draws, sorts and formats with three spaces", () => {
   const pools = core.buildPools(
-    core.selectLatestDraws(fromOfficialDlt(dltRows), 20, DLT),
+    dltRecent,
     DLT,
     dltHistory
   );
-  const choices = [0, 6, 11, 7, 5, 6, 5];
-  let index = 0;
-  const ticket = core.pickTicket(pools, () => choices[index++], DLT);
-  assert.equal(index, 7);
-  assert.deepEqual(ticket.front, [1, 21, 23, 30, 35]);
-  assert.deepEqual(ticket.back, [9, 12]);
-  assert.equal(core.formatTicket(ticket), "01 21 23 30 35   09 12");
+  const ticket = core.pickTicket(pools, (length) => length - 1, DLT);
+  assert.deepEqual(ticket.front, [13, 23, 28, 31, 35]);
+  assert.deepEqual(ticket.back, [6, 12]);
+  assert.equal(core.formatTicket(ticket), "13 23 28 31 35   06 12");
 });
 
 test("DLT rejects the whole attempt when front picks collide", () => {
   const pools = core.buildPools(
-    core.selectLatestDraws(fromOfficialDlt(dltRows), 20, DLT),
+    dltRecent,
     DLT,
     dltHistory
   );
   const choices = [
-    3, 2, 0, 0, 0, 0, 0, // first attempt: positions 1 and 2 both pick 13
-    0, 6, 11, 7, 5, 6, 5, // second attempt: 01 21 23 30 35 + 09 12
+    3, 3, 0, 0, 0, 0, 0, // first attempt: positions 1 and 2 both pick 13
+    3, 7, 14, 8, 4, 5, 6, // second attempt: 13 23 28 31 35 + 06 12
   ];
   let index = 0;
   const ticket = core.pickTicket(pools, () => choices[index++], DLT);
   assert.equal(index, 14);
-  assert.deepEqual(ticket.front, [1, 21, 23, 30, 35]);
-  assert.deepEqual(ticket.back, [9, 12]);
-  assert.equal(core.formatTicket(ticket), "01 21 23 30 35   09 12");
+  assert.deepEqual(ticket.front, [13, 23, 28, 31, 35]);
+  assert.deepEqual(ticket.back, [6, 12]);
+  assert.equal(core.formatTicket(ticket), "13 23 28 31 35   06 12");
 });
 
 test("SSQ selects the latest 20 official draws", () => {
@@ -238,7 +235,7 @@ test("SSQ rejects the whole attempt when red picks collide", () => {
 
 test("both games: 500 random draws are valid and match the requested format", () => {
   for (const [game, rows] of [
-    [DLT, fromOfficialDlt(dltRows)],
+    [DLT, dltRecent],
     [SSQ, ssqRows.slice().reverse()],
   ]) {
     const history = game === DLT ? dltHistory : ssqHistory;
@@ -408,4 +405,134 @@ test("Sina prize list maps each exact prize label to its single-bet amount", () 
 
 test("Sina prize amounts can be empty before the prize notice is published", () => {
   assert.deepEqual(core.readSinaPrizeAmounts({ prizeList: [] }), {});
+});
+
+test("rule snapshots pin the current windows and filters", () => {
+  const dlt = core.getRuleSnapshot("dlt");
+  assert.equal(dlt.version, core.RULE_VERSION);
+  assert.equal(dlt.rangeOnly, false);
+  assert.equal(dlt.dynamicRanges, false);
+  assert.equal(dlt.rangeDrawCount, 100);
+  assert.equal(dlt.rangeCoveragePercent, 60);
+  assert.deepEqual(dlt.dynamicRangeAt, [1, 3]);
+  assert.deepEqual(dlt.keepSingletonsAt, [1, 2, 3]);
+
+  const ssq = core.getRuleSnapshot("ssq");
+  assert.equal(ssq.rangeOnly, true);
+  assert.equal(ssq.dynamicRanges, true);
+  assert.equal(ssq.rangeDrawCount, 20);
+  assert.equal(ssq.rangeCoveragePercent, 65);
+  assert.deepEqual(ssq.dynamicRangeAt, []);
+  assert.deepEqual(ssq.keepSingletonsAt, []);
+});
+
+test("uniform control pools cover every legal number", () => {
+  for (const game of [DLT, SSQ]) {
+    const pools = core.buildUniformPools(game);
+    assert.equal(pools.length, game.poolNames.length);
+    pools.forEach((pool, index) => {
+      const max = index < game.frontCount ? game.frontMax : game.backMax;
+      assert.deepEqual(
+        pool.pool,
+        Array.from({ length: max }, (_, offset) => offset + 1)
+      );
+      assert.equal(pool.range, null);
+    });
+    for (let index = 0; index < 200; index += 1) {
+      const ticket = core.pickTicket(pools, core.secureRandomIndex, game);
+      assert.equal(new Set(ticket.front).size, game.frontCount);
+      assert.equal(new Set(ticket.back).size, game.backCount);
+    }
+  }
+});
+
+test("selectLatestDraws rejects an incomplete issue window", () => {
+  const rows = fromOfficialDlt(dltLatest100Rows).filter(
+    (row) => row.issue !== "26100"
+  );
+  assert.throws(
+    () => core.selectLatestDraws(rows, 99, DLT),
+    /开奖期号不连续/
+  );
+});
+
+test("selectLatestDraws rejects duplicate draw dates", () => {
+  const rows = fromOfficialDlt(dltLatest100Rows);
+  rows[1].date = rows[0].date;
+  assert.throws(() => core.selectLatestDraws(rows, 100, DLT), /重复开奖日期/);
+});
+
+test("fetchLatestDraws returns after the first source without waiting for slow mirrors", async (t) => {
+  const previous = {
+    document: globalThis.document,
+    window: globalThis.window,
+    fetch: globalThis.fetch,
+  };
+  const sample = dltHistory.slice(0, 2);
+  const payload = {
+    result: {
+      data: sample.map((draw) => ({
+        issueNo: draw.issue,
+        openTime: draw.date + " 21:25:00",
+        redResults: draw.front,
+        blueResults: draw.back,
+      })),
+    },
+  };
+  globalThis.window = globalThis;
+  globalThis.document = {
+    head: {
+      appendChild(script) {
+        script.parentNode = this;
+        const callback = new URL(script.src).searchParams.get("callback");
+        setImmediate(() => globalThis[callback](payload));
+      },
+      removeChild(script) {
+        script.parentNode = null;
+      },
+    },
+    createElement() {
+      return {};
+    },
+  };
+  let mirrorCalls = 0;
+  globalThis.fetch = (input) => {
+    mirrorCalls += 1;
+    const url = String(input);
+    const body = url.includes("dlt-pages")
+      ? sample
+      : {
+          dlt: {
+            list: sample.map((draw) => ({
+              q: draw.issue,
+              d: draw.date,
+              f: draw.front,
+              b: draw.back,
+            })),
+          },
+        };
+    return new Promise((resolve) => {
+      setTimeout(() => {
+        resolve({ ok: true, json: async () => body });
+      }, 1600);
+    });
+  };
+  t.after(() => {
+    for (const [key, value] of Object.entries(previous)) {
+      if (value === undefined) delete globalThis[key];
+      else globalThis[key] = value;
+    }
+  });
+
+  const startedAt = Date.now();
+  const feed = await core.fetchLatestDraws("dlt", 2);
+  const elapsed = Date.now() - startedAt;
+  assert.equal(feed.draws.length, 2);
+  assert.equal(feed.draws[0].issue, sample[0].issue);
+  assert.equal(feed.source.label, "新浪开奖数据");
+  assert.equal(feed.checkedSources.length, 1);
+  assert.ok(elapsed < 1500, `waited ${elapsed}ms for slow mirrors`);
+  assert.equal(mirrorCalls, 2);
+
+  await new Promise((resolve) => setTimeout(resolve, 600));
 });

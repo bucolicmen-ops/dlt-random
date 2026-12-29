@@ -7,6 +7,8 @@
 
   const DRAW_COUNT = 20;
   const RANGE_DRAW_COUNT = 100;
+  const RULE_VERSION = "2026-12-29.1";
+  const MIRROR_GRACE_MS = 1200;
   const PRIZE_NAMES = [
     "一等奖",
     "二等奖",
@@ -234,6 +236,19 @@
     return GAMES.dlt;
   }
 
+  function getRuleSnapshot(gameInput = GAMES.dlt) {
+    const game = resolveGame(gameInput);
+    return {
+      version: RULE_VERSION,
+      rangeOnly: Boolean(game.rangeOnly),
+      dynamicRanges: Boolean(game.dynamicRanges),
+      rangeDrawCount: game.rangeDrawCount || RANGE_DRAW_COUNT,
+      rangeCoveragePercent: game.rangeCoveragePercent || 60,
+      dynamicRangeAt: [...(game.dynamicRangeAt || [])],
+      keepSingletonsAt: [...(game.keepSingletonsAt || [])],
+    };
+  }
+
   function validateDraw(draw, game) {
     return (
       draw.front.length === game.frontCount &&
@@ -266,6 +281,32 @@
     return { issue, date, front, back };
   }
 
+  function issueSequenceParts(issue) {
+    const value = String(issue);
+    if (/^\d{5}$/.test(value)) {
+      return { year: Number(value.slice(0, 2)), sequence: Number(value.slice(2)) };
+    }
+    if (/^\d{7}$/.test(value)) {
+      return { year: Number(value.slice(0, 4)), sequence: Number(value.slice(4)) };
+    }
+    return null;
+  }
+
+  function assertChronologicalIssues(draws) {
+    for (let index = 0; index < draws.length - 1; index += 1) {
+      const newer = issueSequenceParts(draws[index].issue);
+      const older = issueSequenceParts(draws[index + 1].issue);
+      if (!newer || !older) fail("开奖期号格式无效");
+      if (newer.year === older.year) {
+        if (newer.sequence - older.sequence !== 1) {
+          fail("开奖期号不连续");
+        }
+      } else if (newer.year !== older.year + 1) {
+        fail("开奖期号跨年顺序异常");
+      }
+    }
+  }
+
   function selectLatestDraws(rawRows, count = DRAW_COUNT, gameInput = GAMES.dlt) {
     const game = resolveGame(gameInput);
     if (!Array.isArray(rawRows) || rawRows.length < count) {
@@ -283,6 +324,10 @@
     if (new Set(draws.map((draw) => draw.issue)).size !== count) {
       fail("开奖镜像中存在重复期号");
     }
+    if (new Set(draws.map((draw) => draw.date)).size !== count) {
+      fail("开奖镜像中存在重复开奖日期");
+    }
+    assertChronologicalIssues(draws);
     return draws;
   }
 
@@ -420,6 +465,19 @@
         range,
       };
     });
+  }
+
+  function buildUniformPools(gameInput = GAMES.dlt) {
+    const game = resolveGame(gameInput);
+    return game.poolNames.map((name, index) => ({
+      name,
+      pool: Array.from(
+        { length: index < game.frontCount ? game.frontMax : game.backMax },
+        (_, offset) => offset + 1
+      ),
+      range: null,
+      rangeOnly: false,
+    }));
   }
 
   function secureRandomIndex(length) {
@@ -775,16 +833,52 @@
   async function fetchLatestDraws(gameInput = "dlt", count = DRAW_COUNT) {
     const game = resolveGame(gameInput);
     const primary = game.sources.slice(0, game.primarySourceCount);
-    const settled = await Promise.allSettled([
+    let candidates = [];
+    const tasks = [
       fetchSinaRecent(game, count),
       ...primary.map((source) => loadSource(source, game, count)),
-    ]);
-    let candidates = settled
-      .filter((result) => result.status === "fulfilled")
-      .map((result) => result.value);
+    ];
+    const tracked = tasks.map((task) =>
+      task.then((candidate) => {
+        candidates.push(candidate);
+        return candidate;
+      })
+    );
+    const settled = Promise.allSettled(tracked);
 
-    // Only load the remaining (usually larger) mirrors when all primaries fail.
-    if (candidates.length === 0) {
+    // Wait for the first successful primary source, or for every primary
+    // source to fail. This prevents one slow mirror from blocking the draw.
+    await new Promise((resolve) => {
+      let finished = false;
+      let rejected = 0;
+      tracked.forEach((task) => {
+        task.then(
+          () => {
+            if (!finished) {
+              finished = true;
+              resolve();
+            }
+          },
+          () => {
+            rejected += 1;
+            if (!finished && rejected === tracked.length) {
+              finished = true;
+              resolve();
+            }
+          }
+        );
+      });
+    });
+
+    if (candidates.length > 0) {
+      // Let already-running mirrors finish briefly so the latest issue can
+      // still be cross-checked, but do not wait indefinitely for them.
+      await Promise.race([
+        settled,
+        new Promise((resolve) => setTimeout(resolve, MIRROR_GRACE_MS)),
+      ]);
+    } else {
+      // Only load the remaining (usually larger) mirrors when all primaries fail.
       for (const source of game.sources.slice(game.primarySourceCount)) {
         try {
           candidates = [await loadSource(source, game, count)];
@@ -840,19 +934,43 @@
       rangeDraws: history.draws,
       rangeOnly: Boolean(game.rangeOnly),
       dynamicRanges: Boolean(game.dynamicRanges),
+      ticketMode: "rule",
+      ruleSnapshot: getRuleSnapshot(game),
       pools,
       ticket,
       formatted,
     };
   }
 
+  async function generateUniformTicket(gameInput = "dlt") {
+    const game = resolveGame(gameInput);
+    const history = await fetchLatestDraws(gameInput, DRAW_COUNT);
+    const pools = buildUniformPools(gameInput);
+    const ticket = pickTicket(pools, secureRandomIndex, game);
+    return {
+      ...history,
+      draws: history.draws,
+      rangeDraws: history.draws,
+      rangeOnly: false,
+      dynamicRanges: false,
+      ticketMode: "uniform",
+      ruleSnapshot: null,
+      pools,
+      ticket,
+      formatted: formatTicket(ticket),
+    };
+  }
+
   return {
     DRAW_COUNT,
     RANGE_DRAW_COUNT,
+    RULE_VERSION,
     GAMES,
+    getRuleSnapshot,
     normalizeDraw,
     selectLatestDraws,
     buildPools,
+    buildUniformPools,
     secureRandomIndex,
     pickTicket,
     formatTicket,
@@ -867,5 +985,6 @@
     loadSource,
     fetchLatestDraws,
     generateTicket,
+    generateUniformTicket,
   };
 });
