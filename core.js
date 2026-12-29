@@ -467,19 +467,6 @@
     });
   }
 
-  function buildUniformPools(gameInput = GAMES.dlt) {
-    const game = resolveGame(gameInput);
-    return game.poolNames.map((name, index) => ({
-      name,
-      pool: Array.from(
-        { length: index < game.frontCount ? game.frontMax : game.backMax },
-        (_, offset) => offset + 1
-      ),
-      range: null,
-      rangeOnly: false,
-    }));
-  }
-
   function secureRandomIndex(length) {
     if (!Number.isInteger(length) || length <= 0) fail("随机池长度无效");
     if (!globalThis.crypto || !globalThis.crypto.getRandomValues) {
@@ -934,30 +921,10 @@
       rangeDraws: history.draws,
       rangeOnly: Boolean(game.rangeOnly),
       dynamicRanges: Boolean(game.dynamicRanges),
-      ticketMode: "rule",
       ruleSnapshot: getRuleSnapshot(game),
       pools,
       ticket,
       formatted,
-    };
-  }
-
-  async function generateUniformTicket(gameInput = "dlt") {
-    const game = resolveGame(gameInput);
-    const history = await fetchLatestDraws(gameInput, DRAW_COUNT);
-    const pools = buildUniformPools(gameInput);
-    const ticket = pickTicket(pools, secureRandomIndex, game);
-    return {
-      ...history,
-      draws: history.draws,
-      rangeDraws: history.draws,
-      rangeOnly: false,
-      dynamicRanges: false,
-      ticketMode: "uniform",
-      ruleSnapshot: null,
-      pools,
-      ticket,
-      formatted: formatTicket(ticket),
     };
   }
 
@@ -970,7 +937,6 @@
     normalizeDraw,
     selectLatestDraws,
     buildPools,
-    buildUniformPools,
     secureRandomIndex,
     pickTicket,
     formatTicket,
@@ -985,6 +951,5 @@
     loadSource,
     fetchLatestDraws,
     generateTicket,
-    generateUniformTicket,
   };
 });

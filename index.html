@@ -14,7 +14,7 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta
       name="description"
-      content="大乐透按最新 20 期位置池随机，并用最新 100 期动态计算前区 2/4 位范围；双色球按最新 20 期动态计算 65% 范围；每次只生成一注，可把同一注连买 5 期，或切到纯随机对照，不预测中奖号码。"
+      content="大乐透按最新 20 期位置池随机，并用最新 100 期动态计算前区 2/4 位范围；双色球按最新 20 期动态计算 65% 范围；每次只生成一注，可把同一注连买 5 期，不预测中奖号码。"
     />
     <title>随手一注 · 大乐透</title>
     <link rel="manifest" href="manifest.webmanifest" />
@@ -98,10 +98,6 @@
               <input id="five-periods" type="checkbox" />
               <span>同一注号码连续买 5 期</span>
             </label>
-            <label class="option-control">
-              <input id="uniform-mode" type="checkbox" />
-              <span>纯随机对照</span>
-            </label>
           </div>
 
           <div class="actions">
@@ -111,9 +107,6 @@
                 验奖
               </button>
             </div>
-            <button id="copy" class="copy" type="button" disabled>
-              复制号码
-            </button>
             <p class="hint">
               点「再抽一注」才会换号；「验奖」不会改变当前号码。选项对下一次生成生效。
             </p>

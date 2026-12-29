@@ -426,26 +426,6 @@ test("rule snapshots pin the current windows and filters", () => {
   assert.deepEqual(ssq.keepSingletonsAt, []);
 });
 
-test("uniform control pools cover every legal number", () => {
-  for (const game of [DLT, SSQ]) {
-    const pools = core.buildUniformPools(game);
-    assert.equal(pools.length, game.poolNames.length);
-    pools.forEach((pool, index) => {
-      const max = index < game.frontCount ? game.frontMax : game.backMax;
-      assert.deepEqual(
-        pool.pool,
-        Array.from({ length: max }, (_, offset) => offset + 1)
-      );
-      assert.equal(pool.range, null);
-    });
-    for (let index = 0; index < 200; index += 1) {
-      const ticket = core.pickTicket(pools, core.secureRandomIndex, game);
-      assert.equal(new Set(ticket.front).size, game.frontCount);
-      assert.equal(new Set(ticket.back).size, game.backCount);
-    }
-  }
-});
-
 test("selectLatestDraws rejects an incomplete issue window", () => {
   const rows = fromOfficialDlt(dltLatest100Rows).filter(
     (row) => row.issue !== "26100"

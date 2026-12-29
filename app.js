@@ -9,9 +9,7 @@
   const numberEl = document.getElementById("number");
   const statusEl = document.getElementById("status");
   const redrawButton = document.getElementById("redraw");
-  const copyButton = document.getElementById("copy");
   const fivePeriodsInput = document.getElementById("five-periods");
-  const uniformModeInput = document.getElementById("uniform-mode");
   const ticketTagEl = document.querySelector(".ticket-tag");
   const basisContent = document.getElementById("basis-content");
   const basisDetails = basisContent ? basisContent.closest("details") : null;
@@ -66,17 +64,16 @@
   function readPreferences() {
     try {
       const raw = window.localStorage.getItem(PREFERENCES_KEY);
-      if (!raw) return { fivePeriods: true, uniform: false };
+      if (!raw) return { fivePeriods: true };
       const parsed = JSON.parse(raw);
       return {
         fivePeriods:
           parsed && typeof parsed.fivePeriods === "boolean"
             ? parsed.fivePeriods
             : true,
-        uniform: Boolean(parsed && parsed.uniform === true),
       };
     } catch (error) {
-      return { fivePeriods: true, uniform: false };
+      return { fivePeriods: true };
     }
   }
 
@@ -97,6 +94,7 @@
   }
 
   function isUsableSavedResult(saved, game) {
+    if (!saved || saved.ticketMode === "uniform") return false;
     const hasTicketAndPools = (
       saved &&
       saved.ticket &&
@@ -133,7 +131,6 @@
   }
 
   function hasDynamicRangeRule(result) {
-    if (result.ticketMode === "uniform") return false;
     if (result.dynamicRanges) return true;
     const snapshot = result.ruleSnapshot;
     if (
@@ -151,7 +148,6 @@
   }
 
   function ticketModeLabel(result) {
-    if (result.ticketMode === "uniform") return "纯随机对照";
     if (hasDynamicRangeRule(result)) return "动态范围";
     if (result.rangeOnly) return "固定号码范围";
     return "公开镜像";
@@ -218,7 +214,6 @@
       checkedSources: result.checkedSources || [],
       rangeOnly: Boolean(result.rangeOnly),
       dynamicRanges: Boolean(result.dynamicRanges),
-      ticketMode: result.ticketMode === "uniform" ? "uniform" : "rule",
       ruleSnapshot: result.ruleSnapshot || null,
       periods: result.periods === FIVE_PERIOD_COUNT ? FIVE_PERIOD_COUNT : 1,
       startAfter: result.startAfter || null,
@@ -273,9 +268,7 @@
     const busy = Boolean(kind);
     inFlight = busy;
     redrawButton.disabled = busy;
-    copyButton.disabled = busy || !getSavedResult(currentGameId);
     fivePeriodsInput.disabled = busy;
-    uniformModeInput.disabled = busy;
     tabs.forEach((tab) => {
       tab.disabled = busy;
     });
@@ -341,7 +334,7 @@
     if (generated) bits.push("生成时间：" + generated);
     if (result.ruleSnapshot && result.ruleSnapshot.version) {
       bits.push("规则版本：" + result.ruleSnapshot.version);
-    } else if (result.ticketMode !== "uniform") {
+    } else {
       bits.push("旧版结果：未记录规则快照");
     }
     if (result.periods === FIVE_PERIOD_COUNT) {
@@ -416,41 +409,6 @@
       list.appendChild(row);
     }
     fragment.appendChild(list);
-    basisContent.replaceChildren(fragment);
-  }
-
-  function renderUniformBasis(result) {
-    const game = result.game;
-    const latest = result.draws && result.draws[0];
-    const fragment = document.createDocumentFragment();
-
-    const intro = document.createElement("p");
-    intro.textContent =
-      "纯随机对照：不使用开奖历史、出现次数或号码范围筛选。" +
-      `${game.frontLabel}从全部合法号码中等概率抽取，` +
-      "同一组号码内出现重复则整组重抽。";
-    fragment.appendChild(intro);
-
-    if (latest && result.source && result.source.repo) {
-      const sourceLine = document.createElement("p");
-      sourceLine.append(
-        "生成时数据截至第 " +
-          latest.issue +
-          " 期（" +
-          latest.date +
-          "）。来源："
-      );
-      addLink(sourceLine, result.source.repo, result.source.label);
-      sourceLine.append("。开奖数据只用于确认起买基准，不参与号码抽取。");
-      fragment.appendChild(sourceLine);
-    }
-
-    const note = document.createElement("p");
-    note.className = "basis-note";
-    note.textContent =
-      "这是与自定义规则并排的随机对照组；每个合法号码组合等概率，中奖概率仍按官方规则计算。";
-    fragment.appendChild(note);
-    appendBasisMeta(fragment, result);
     basisContent.replaceChildren(fragment);
   }
 
@@ -542,10 +500,6 @@
 
   function renderBasis(result) {
     if (basisDetails) basisDetails.hidden = false;
-    if (result.ticketMode === "uniform") {
-      renderUniformBasis(result);
-      return;
-    }
     if (result.rangeOnly) {
       if (result.dynamicRanges) renderDynamicRangeBasis(result);
       else renderRangeOnlyBasis(result);
@@ -924,14 +878,12 @@
     const gameId = currentGameId;
     const game = core.GAMES[gameId];
     const previous = getSavedResult(gameId);
-    const useUniform = preferences.uniform;
     const shouldBuyFive = preferences.fivePeriods;
     setActivity("draw");
     hideVerification();
     statusEl.classList.remove("is-error");
-    statusEl.textContent = useUniform
-      ? `正在准备${game.name}纯随机对照…`
-      : game.dynamicRanges || (game.dynamicRangeAt || []).length
+    statusEl.textContent =
+      game.dynamicRanges || (game.dynamicRangeAt || []).length
         ? `正在获取${game.name}最新 ${
             game.rangeDrawCount || core.RANGE_DRAW_COUNT
           } 期并计算动态范围…`
@@ -946,9 +898,7 @@
     }
 
     try {
-      const result = useUniform
-        ? await core.generateUniformTicket(gameId)
-        : await core.generateTicket(gameId);
+      const result = await core.generateTicket(gameId);
       result.periods = shouldBuyFive ? FIVE_PERIOD_COUNT : 1;
       result.startAfter =
         shouldBuyFive && result.draws[0]
@@ -1053,23 +1003,6 @@
     }
   }
 
-  async function copyCurrentTicket() {
-    const saved = getSavedResult(currentGameId);
-    if (!saved) return;
-    const text = saved.formatted || core.formatTicket(saved.ticket);
-    try {
-      if (!navigator.clipboard || !navigator.clipboard.writeText) {
-        throw new Error("当前浏览器不支持剪贴板");
-      }
-      await navigator.clipboard.writeText(text);
-      statusEl.classList.remove("is-error");
-      statusEl.textContent = "已复制号码：" + text;
-    } catch (error) {
-      statusEl.classList.add("is-error");
-      statusEl.textContent = "复制失败，请手动选择号码复制";
-    }
-  }
-
   fivePeriodsInput.addEventListener("change", () => {
     preferences.fivePeriods = fivePeriodsInput.checked;
     persistPreferences();
@@ -1078,11 +1011,6 @@
         ? "同一注 · 5 期"
         : "单式 · 一注";
     }
-  });
-
-  uniformModeInput.addEventListener("change", () => {
-    preferences.uniform = uniformModeInput.checked;
-    persistPreferences();
   });
 
   tabs.forEach((tab) => {
@@ -1097,9 +1025,7 @@
 
   redrawButton.addEventListener("click", draw);
   verifyButton.addEventListener("click", verifyCurrentTicket);
-  copyButton.addEventListener("click", copyCurrentTicket);
   fivePeriodsInput.checked = preferences.fivePeriods;
-  uniformModeInput.checked = preferences.uniform;
   updateGameMeta(currentGameId);
   showSavedOrIdle(currentGameId);
   setActivity("");
