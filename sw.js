@@ -1,4 +1,4 @@
-const CACHE_NAME = "dlt-pwa-shell-v29";
+const CACHE_NAME = "dlt-pwa-shell-v30";
 const APP_SHELL = [
   "./",
   "./index.html",

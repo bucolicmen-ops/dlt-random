@@ -165,10 +165,10 @@
       backMax: 12,
       overline: "前区 5 个 · 后区 2 个",
       officialUrl: "https://www.lottery.gov.cn/kj/kjlb.html?dlt",
-      keepSingletonsAt: [1, 2, 3],
+      keepSingletonsAt: [1, 2, 3, 4, 6],
       dynamicRangeAt: [1, 3],
       rangeDrawCount: 100,
-      rangeCoveragePercent: 60,
+      rangeCoveragePercent: 65,
       primarySourceCount: 2,
       poolNames: [
         "前区第 1 位",
