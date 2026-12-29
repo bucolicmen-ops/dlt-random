@@ -278,6 +278,7 @@
         : result.draws;
     const oldest = rangeDraws[rangeDraws.length - 1];
     const rangeCount = rangeDraws.length;
+    const targetPercent = game.rangeCoveragePercent || 60;
     const fragment = document.createDocumentFragment();
 
     const sourceLine = document.createElement("p");
@@ -295,7 +296,7 @@
     const method = document.createElement("p");
     method.textContent =
       `使用最新 ${rangeCount} 期（第 ${oldest.issue}–${rangeDraws[0].issue} 期）。` +
-      `双色球每个位置按该位置这 ${rangeCount} 期的号码分布，选取覆盖率最接近 60% 的连续号码区间（并列时取更短的范围）；` +
+      `双色球每个位置按该位置这 ${rangeCount} 期的号码分布，选取覆盖率最接近 ${targetPercent}% 的连续号码区间（并列时取更短的范围）；` +
       `区间内的全部整数等概率入池，不按出现次数筛选。每次「再抽一注」都会用最新 ${rangeCount} 期重新计算。`;
     fragment.appendChild(method);
 
@@ -416,7 +417,7 @@
           .join("；") +
         "，范围外的号码剔除。" +
         (hasDynamicRange
-          ? ` 范围按最新 ${rangePeriods} 期该位置的出现分布动态计算，每次「再抽一注」都会重新计算。`
+          ? ` 范围按最新 ${rangePeriods} 期该位置的出现分布，动态计算覆盖率最接近 ${game.rangeCoveragePercent || 60}% 的连续区间，每次「再抽一注」都会重新计算。`
           : "")
       : "所有位置不设号码范围。";
     method.textContent =

@@ -168,6 +168,7 @@
       keepSingletonsAt: [1, 2, 3],
       dynamicRangeAt: [1, 3],
       rangeDrawCount: 100,
+      rangeCoveragePercent: 60,
       primarySourceCount: 2,
       poolNames: [
         "前区第 1 位",
@@ -195,6 +196,7 @@
       rangeOnly: true,
       dynamicRanges: true,
       rangeDrawCount: 20,
+      rangeCoveragePercent: 65,
       primarySourceCount: 2,
       poolNames: [
         "红球第 1 位",
@@ -284,13 +286,13 @@
     return draws;
   }
 
-  function chooseDynamicRange(counter, total, maxNumber) {
+  function chooseDynamicRange(counter, total, maxNumber, targetPercent = 60) {
     let best = null;
     for (let min = 1; min <= maxNumber; min += 1) {
       let hits = 0;
       for (let max = min; max <= maxNumber; max += 1) {
         hits += counter.get(max) || 0;
-        const deviation = Math.abs(hits * 5 - total * 3);
+        const deviation = Math.abs(hits * 100 - total * targetPercent);
         const width = max - min + 1;
         if (
           !best ||
@@ -352,7 +354,8 @@
             chooseDynamicRange(
               counter,
               rangeTotal,
-              index < game.frontCount ? game.frontMax : game.backMax
+              index < game.frontCount ? game.frontMax : game.backMax,
+              game.rangeCoveragePercent || 60
             )
           )
         : game.allowedRanges || [];
@@ -382,7 +385,8 @@
         ? chooseDynamicRange(
             rangeCounters[index],
             rangeTotal,
-            index < game.frontCount ? game.frontMax : game.backMax
+            index < game.frontCount ? game.frontMax : game.backMax,
+            game.rangeCoveragePercent || 60
           )
         : (game.allowedRanges || [])[index] || null;
       const pool = range
