@@ -11,6 +11,7 @@
   const redrawButton = document.getElementById("redraw");
   const fivePeriodsInput = document.getElementById("five-periods");
   const ticketTagEl = document.querySelector(".ticket-tag");
+  const hintEl = document.querySelector(".hint");
   const basisContent = document.getElementById("basis-content");
   const basisDetails = basisContent ? basisContent.closest("details") : null;
   const kickerEl = document.getElementById("kicker");
@@ -158,6 +159,14 @@
     return Array.isArray(rows) ? Math.min(rows.length, FIVE_PERIOD_COUNT) : 0;
   }
 
+  function isFivePeriodInProgress(result) {
+    return Boolean(
+      result &&
+        result.periods === FIVE_PERIOD_COUNT &&
+        verifiedPeriodCount(result) < FIVE_PERIOD_COUNT
+    );
+  }
+
   function ticketStatusText(result, prefix) {
     const latest = result.draws && result.draws[0];
     const modeLabel = ticketModeLabel(result);
@@ -266,16 +275,29 @@
 
   function setActivity(kind) {
     const busy = Boolean(kind);
+    const fivePeriodActive = isFivePeriodInProgress(
+      getSavedResult(currentGameId)
+    );
     inFlight = busy;
-    redrawButton.disabled = busy;
+    redrawButton.disabled = busy || fivePeriodActive;
     fivePeriodsInput.disabled = busy;
     tabs.forEach((tab) => {
       tab.disabled = busy;
     });
-    redrawButton.textContent = kind === "draw" ? "读取中…" : "再抽一注";
+    redrawButton.textContent =
+      kind === "draw"
+        ? "读取中…"
+        : fivePeriodActive
+          ? "5期票进行中"
+          : "再抽一注";
     verifyButton.disabled = busy || !getSavedResult(currentGameId);
     verifyButton.textContent = kind === "verify" ? "验奖中…" : "验奖";
     numberEl.setAttribute("aria-busy", String(kind === "draw"));
+    if (hintEl) {
+      hintEl.textContent = fivePeriodActive
+        ? "5期票进行中：开奖后点「验奖」核验，5期结束后才能再抽一注。"
+        : "点「再抽一注」才会换号；「验奖」不会改变当前号码。选项对下一次生成生效。";
+    }
   }
 
   function showIdleState(message) {
@@ -878,6 +900,12 @@
     const gameId = currentGameId;
     const game = core.GAMES[gameId];
     const previous = getSavedResult(gameId);
+    if (isFivePeriodInProgress(previous)) {
+      statusEl.textContent =
+        "5期票进行中 · 请先点「验奖」核验，5期结束后才能再抽一注";
+      setActivity("");
+      return;
+    }
     const shouldBuyFive = preferences.fivePeriods;
     setActivity("draw");
     hideVerification();
