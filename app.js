@@ -99,6 +99,7 @@
     savedResults[result.game.id] = {
       ticket: result.ticket,
       draws: result.draws || [],
+      rangeDraws: result.rangeDraws || [],
       pools: result.pools,
       source: result.source
         ? {
@@ -271,7 +272,12 @@
   function renderDynamicRangeBasis(result) {
     const game = result.game;
     const latest = result.draws[0];
-    const oldest = result.draws[result.draws.length - 1];
+    const rangeDraws =
+      Array.isArray(result.rangeDraws) && result.rangeDraws.length
+        ? result.rangeDraws
+        : result.draws;
+    const oldest = rangeDraws[rangeDraws.length - 1];
+    const rangeCount = rangeDraws.length;
     const fragment = document.createDocumentFragment();
 
     const sourceLine = document.createElement("p");
@@ -288,9 +294,9 @@
 
     const method = document.createElement("p");
     method.textContent =
-      `使用第 ${oldest.issue}–${latest.issue} 期（共 ${result.draws.length} 期）。` +
-      "双色球每个位置按该位置最近 20 期的号码分布，选取覆盖率最接近 60% 的连续号码区间（并列时取更短的范围）；" +
-      "区间内的全部整数等概率入池，不按出现次数筛选。每次「再抽一注」都会用最新 20 期重新计算。";
+      `使用最新 ${rangeCount} 期（第 ${oldest.issue}–${rangeDraws[0].issue} 期）。` +
+      `双色球每个位置按该位置这 ${rangeCount} 期的号码分布，选取覆盖率最接近 60% 的连续号码区间（并列时取更短的范围）；` +
+      `区间内的全部整数等概率入池，不按出现次数筛选。每次「再抽一注」都会用最新 ${rangeCount} 期重新计算。`;
     fragment.appendChild(method);
 
     const list = document.createElement("div");
@@ -319,7 +325,9 @@
         String(pool.range.min).padStart(2, "0") +
         "–" +
         String(pool.range.max).padStart(2, "0") +
-        " · 近 20 期覆盖 " +
+        " · 近 " +
+        pool.range.total +
+        " 期覆盖 " +
         pool.range.hits +
         "/" +
         pool.range.total +
@@ -393,6 +401,10 @@
     const hasDynamicRange = rangedPools.some(
       (pool) => Number.isFinite(pool.range.hits) && Number.isFinite(pool.range.total)
     );
+    const rangePeriods =
+      Array.isArray(result.rangeDraws) && result.rangeDraws.length
+        ? result.rangeDraws.length
+        : result.draws.length;
     const rangeRule = rangedPools.length
       ? "位置号码范围：" +
         rangedPools
@@ -404,7 +416,7 @@
           .join("；") +
         "，范围外的号码剔除。" +
         (hasDynamicRange
-          ? " 范围按最新 20 期该位置的出现分布动态计算，每次「再抽一注」都会重新计算。"
+          ? ` 范围按最新 ${rangePeriods} 期该位置的出现分布动态计算，每次「再抽一注」都会重新计算。`
           : "")
       : "所有位置不设号码范围。";
     method.textContent =
@@ -625,11 +637,7 @@
       return true;
     }
     showIdleState(
-      game.dynamicRanges
-        ? "尚未抽取 · 点击「再抽一注」读取最新 20 期并计算动态范围"
-        : game.rangeOnly
-          ? "尚未抽取 · 点击「再抽一注」按固定号码范围抽号"
-          : "尚未抽取 · 点击「再抽一注」读取最新 20 期并抽号"
+      `尚未抽取 · 点击「再抽一注」读取最新 ${core.RANGE_DRAW_COUNT} 期并抽号`
     );
     return false;
   }
@@ -642,11 +650,12 @@
     setActivity("draw");
     hideVerification();
     statusEl.classList.remove("is-error");
-    statusEl.textContent = game.dynamicRanges
-      ? `正在获取${game.name}最新 20 期并计算动态范围…`
-      : game.rangeOnly
-        ? `正在按固定号码范围抽取${game.name}…`
-        : `正在获取${game.name}最新 20 期开奖数据…`;
+    statusEl.textContent =
+      game.dynamicRanges || (game.dynamicRangeAt || []).length
+        ? `正在获取${game.name}最新 ${core.RANGE_DRAW_COUNT} 期并计算动态范围…`
+        : game.rangeOnly
+          ? `正在按固定号码范围抽取${game.name}…`
+          : `正在获取${game.name}最新 ${core.RANGE_DRAW_COUNT} 期开奖数据…`;
     if (!previous) {
       setNumber("正在读取…", "placeholder");
       basisContent.replaceChildren();

@@ -6,6 +6,7 @@
   "use strict";
 
   const DRAW_COUNT = 20;
+  const RANGE_DRAW_COUNT = 100;
   const PRIZE_NAMES = [
     "一等奖",
     "二等奖",
@@ -310,7 +311,7 @@
     };
   }
 
-  function buildPools(draws, gameInput = GAMES.dlt) {
+  function buildPools(draws, gameInput = GAMES.dlt, rangeDraws = draws) {
     const game = resolveGame(gameInput);
     if (!Array.isArray(draws) || draws.length === 0) {
       fail("没有可用于建池的开奖记录");
@@ -323,12 +324,32 @@
       });
     }
 
+    const needsDynamicRanges =
+      Boolean(game.dynamicRanges) || (game.dynamicRangeAt || []).length > 0;
+    let rangeCounters = counters;
+    let rangeTotal = draws.length;
+    if (needsDynamicRanges && rangeDraws !== draws) {
+      if (!Array.isArray(rangeDraws) || rangeDraws.length === 0) {
+        fail("没有可用于计算号码范围的开奖记录");
+      }
+      rangeCounters = game.poolNames.map(() => new Map());
+      for (const draw of rangeDraws) {
+        draw.front.concat(draw.back).forEach((number, index) => {
+          rangeCounters[index].set(
+            number,
+            (rangeCounters[index].get(number) || 0) + 1
+          );
+        });
+      }
+      rangeTotal = rangeDraws.length;
+    }
+
     if (game.rangeOnly) {
       const ranges = game.dynamicRanges
-        ? counters.map((counter, index) =>
+        ? rangeCounters.map((counter, index) =>
             chooseDynamicRange(
               counter,
-              draws.length,
+              rangeTotal,
               index < game.frontCount ? game.frontMax : game.backMax
             )
           )
@@ -357,8 +378,8 @@
             .map(([number]) => number);
       const range = (game.dynamicRangeAt || []).includes(index)
         ? chooseDynamicRange(
-            counters[index],
-            draws.length,
+            rangeCounters[index],
+            rangeTotal,
             index < game.frontCount ? game.frontMax : game.backMax
           )
         : (game.allowedRanges || [])[index] || null;
@@ -620,7 +641,7 @@
     return parseSinaList(payload, gameInput)[0];
   }
 
-  async function fetchSinaRecent(gameInput = "dlt") {
+  async function fetchSinaRecent(gameInput = "dlt", count = DRAW_COUNT) {
     const game = resolveGame(gameInput);
     const lottoType = SINA_LOTTO_TYPE[game.id];
     if (!lottoType) fail("不支持的彩种");
@@ -629,12 +650,12 @@
       "&__verno__=10000&dpc=1";
     const listUrl =
       `${base}&cat1=gameOpenList&lottoType=${lottoType}` +
-      `&paginationType=1&page=1&pageSize=30&_=${Date.now()}`;
+      `&paginationType=1&page=1&pageSize=${Math.max(30, count)}&_=${Date.now()}`;
     const draws = parseSinaList(await requestJsonp(listUrl, 12000), game).slice(
       0,
-      DRAW_COUNT
+      count
     );
-    if (draws.length < DRAW_COUNT) fail("新浪开奖数据不足 20 期");
+    if (draws.length < count) fail(`新浪开奖数据不足 ${count} 期`);
     return {
       game,
       draws,
@@ -703,7 +724,7 @@
     }
   }
 
-  async function loadSource(source, gameInput = GAMES.dlt) {
+  async function loadSource(source, gameInput = GAMES.dlt, count = DRAW_COUNT) {
     const game = resolveGame(gameInput);
     let lastError = null;
     for (const url of source.urls) {
@@ -713,7 +734,7 @@
         if (!Array.isArray(rows)) fail("数据格式不符合预期");
         const draws = selectLatestDraws(
           rows.map(source.convert),
-          DRAW_COUNT,
+          count,
           game
         );
         return { source, draws, succeededUrl: url };
@@ -745,12 +766,12 @@
     }
   }
 
-  async function fetchLatestDraws(gameInput = "dlt") {
+  async function fetchLatestDraws(gameInput = "dlt", count = DRAW_COUNT) {
     const game = resolveGame(gameInput);
     const primary = game.sources.slice(0, game.primarySourceCount);
     const settled = await Promise.allSettled([
-      fetchSinaRecent(game),
-      ...primary.map((source) => loadSource(source, game)),
+      fetchSinaRecent(game, count),
+      ...primary.map((source) => loadSource(source, game, count)),
     ]);
     let candidates = settled
       .filter((result) => result.status === "fulfilled")
@@ -760,7 +781,7 @@
     if (candidates.length === 0) {
       for (const source of game.sources.slice(game.primarySourceCount)) {
         try {
-          candidates = [await loadSource(source, game)];
+          candidates = [await loadSource(source, game, count)];
           break;
         } catch (error) {
           // Try the next fallback.
@@ -799,12 +820,15 @@
 
   async function generateTicket(gameInput = "dlt") {
     const game = resolveGame(gameInput);
-    const feed = await fetchLatestDraws(gameInput);
-    const pools = buildPools(feed.draws, game);
+    const history = await fetchLatestDraws(gameInput, RANGE_DRAW_COUNT);
+    const draws = history.draws.slice(0, DRAW_COUNT);
+    const pools = buildPools(draws, game, history.draws);
     const ticket = pickTicket(pools, secureRandomIndex, game);
     const formatted = formatTicket(ticket);
     return {
-      ...feed,
+      ...history,
+      draws,
+      rangeDraws: history.draws,
       rangeOnly: Boolean(game.rangeOnly),
       dynamicRanges: Boolean(game.dynamicRanges),
       pools,
@@ -815,6 +839,7 @@
 
   return {
     DRAW_COUNT,
+    RANGE_DRAW_COUNT,
     GAMES,
     normalizeDraw,
     selectLatestDraws,

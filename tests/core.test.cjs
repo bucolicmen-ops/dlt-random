@@ -4,6 +4,8 @@ const assert = require("node:assert/strict");
 const core = require("../core.js");
 const dltRows = require("./official-latest-20.json");
 const ssqRows = require("./official-ssq-latest-20.json");
+const dltLatest100Rows = require("./official-dlt-latest-100.json");
+const ssqLatest100Rows = require("./official-ssq-latest-100.json");
 
 const DLT = core.GAMES.dlt;
 const SSQ = core.GAMES.ssq;
@@ -20,6 +22,17 @@ function fromOfficialDlt(rows) {
   });
 }
 
+const dltHistory = core.selectLatestDraws(
+  fromOfficialDlt(dltLatest100Rows),
+  100,
+  DLT
+);
+const ssqHistory = core.selectLatestDraws(
+  ssqLatest100Rows.slice().reverse(),
+  100,
+  SSQ
+);
+
 test("DLT selects exactly the latest 20 draws", () => {
   const draws = core.selectLatestDraws(
     fromOfficialDlt(dltRows).reverse(),
@@ -33,18 +46,19 @@ test("DLT selects exactly the latest 20 draws", () => {
   assert.deepEqual(draws[0].back, [5, 12]);
 });
 
-test("DLT derives P2/P4 60% ranges from the latest 20 draws", () => {
+test("DLT derives P2/P4 60% ranges from the latest 100 draws", () => {
   const pools = core.buildPools(
     core.selectLatestDraws(fromOfficialDlt(dltRows), 20, DLT),
-    DLT
+    DLT,
+    dltHistory
   );
   assert.deepEqual(
     pools.map((pool) => pool.pool),
     [
       [1, 2, 3, 13],
-      [6, 7, 8, 9, 11, 12, 13],
+      [11, 12, 13, 15, 16, 17, 23],
       [6, 8, 10, 11, 12, 14, 15, 16, 17, 18, 20, 21, 24, 25, 28],
-      [23, 24, 25, 26, 27, 28, 29, 30],
+      [23, 24, 25, 26, 27, 28, 29, 30, 31],
       [29, 31, 32, 33, 34, 35],
       [1, 2, 3, 4, 5, 6, 9],
       [5, 8, 9, 10, 11, 12],
@@ -58,9 +72,9 @@ test("DLT derives P2/P4 60% ranges from the latest 20 draws", () => {
     pools.map((pool) => pool.range),
     [
       null,
-      { min: 6, max: 13, hits: 12, total: 20, percent: 60 },
+      { min: 10, max: 23, hits: 60, total: 100, percent: 60 },
       null,
-      { min: 23, max: 30, hits: 12, total: 20, percent: 60 },
+      { min: 23, max: 33, hits: 60, total: 100, percent: 60 },
       null,
       null,
       null,
@@ -82,9 +96,9 @@ test("DLT derives P2/P4 60% ranges from the latest 20 draws", () => {
     pools.map((pool) => pool.removedByRange),
     [
       [],
-      [2, 4, 15, 16, 17, 23],
+      [2, 4, 6, 7, 8, 9],
       [],
-      [17, 18, 19, 21, 31],
+      [17, 18, 19, 21],
       [],
       [],
       [],
@@ -109,32 +123,34 @@ test("DLT derives P2/P4 60% ranges from the latest 20 draws", () => {
 test("DLT draws, sorts and formats with three spaces", () => {
   const pools = core.buildPools(
     core.selectLatestDraws(fromOfficialDlt(dltRows), 20, DLT),
-    DLT
+    DLT,
+    dltHistory
   );
   const choices = [0, 6, 11, 7, 5, 6, 5];
   let index = 0;
   const ticket = core.pickTicket(pools, () => choices[index++], DLT);
   assert.equal(index, 7);
-  assert.deepEqual(ticket.front, [1, 13, 21, 30, 35]);
+  assert.deepEqual(ticket.front, [1, 21, 23, 30, 35]);
   assert.deepEqual(ticket.back, [9, 12]);
-  assert.equal(core.formatTicket(ticket), "01 13 21 30 35   09 12");
+  assert.equal(core.formatTicket(ticket), "01 21 23 30 35   09 12");
 });
 
 test("DLT rejects the whole attempt when front picks collide", () => {
   const pools = core.buildPools(
     core.selectLatestDraws(fromOfficialDlt(dltRows), 20, DLT),
-    DLT
+    DLT,
+    dltHistory
   );
   const choices = [
-    3, 6, 0, 0, 0, 0, 0, // first attempt: positions 1 and 2 both pick 13
-    0, 6, 11, 7, 5, 6, 5, // second attempt: 01 13 21 30 35 + 09 12
+    3, 2, 0, 0, 0, 0, 0, // first attempt: positions 1 and 2 both pick 13
+    0, 6, 11, 7, 5, 6, 5, // second attempt: 01 21 23 30 35 + 09 12
   ];
   let index = 0;
   const ticket = core.pickTicket(pools, () => choices[index++], DLT);
   assert.equal(index, 14);
-  assert.deepEqual(ticket.front, [1, 13, 21, 30, 35]);
+  assert.deepEqual(ticket.front, [1, 21, 23, 30, 35]);
   assert.deepEqual(ticket.back, [9, 12]);
-  assert.equal(core.formatTicket(ticket), "01 13 21 30 35   09 12");
+  assert.equal(core.formatTicket(ticket), "01 21 23 30 35   09 12");
 });
 
 test("SSQ selects the latest 20 official draws", () => {
@@ -147,34 +163,35 @@ test("SSQ selects the latest 20 official draws", () => {
   assert.equal(draws.at(-1).issue, "2026129");
 });
 
-test("SSQ derives 60% ranges from the latest 20 and fills their intervals", () => {
+test("SSQ derives 60% ranges from the latest 100 and fills their intervals", () => {
   const pools = core.buildPools(
     core.selectLatestDraws(ssqRows.slice().reverse(), 20, SSQ),
-    SSQ
+    SSQ,
+    ssqHistory
   );
   assert.deepEqual(
     pools.map((pool) => pool.pool),
     [
-      [2, 3, 4, 5, 6, 7],
-      [6, 7, 8, 9, 10, 11],
-      [11, 12, 13, 14, 15, 16, 17, 18, 19, 20],
-      [14, 15, 16, 17, 18, 19, 20, 21],
-      [18, 19, 20, 21, 22, 23, 24, 25],
-      [30, 31, 32, 33],
-      [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+      [3, 4, 5, 6, 7, 8, 9, 10],
+      [7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18],
+      [14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27],
+      [17, 18, 19, 20, 21, 22, 23, 24, 25, 26],
+      [20, 21, 22, 23, 24, 25, 26, 27, 28],
+      [24, 25, 26, 27, 28, 29, 30, 31],
+      [4, 5, 6, 7, 8, 9, 10, 11, 12],
     ]
   );
   assert.ok(pools.every((pool) => pool.rangeOnly));
   assert.deepEqual(
     pools.map((pool) => pool.range),
     [
-      { min: 2, max: 7, hits: 12, total: 20, percent: 60 },
-      { min: 6, max: 11, hits: 12, total: 20, percent: 60 },
-      { min: 11, max: 20, hits: 12, total: 20, percent: 60 },
-      { min: 14, max: 21, hits: 12, total: 20, percent: 60 },
-      { min: 18, max: 25, hits: 12, total: 20, percent: 60 },
-      { min: 30, max: 33, hits: 12, total: 20, percent: 60 },
-      { min: 1, max: 10, hits: 12, total: 20, percent: 60 },
+      { min: 3, max: 10, hits: 60, total: 100, percent: 60 },
+      { min: 7, max: 18, hits: 60, total: 100, percent: 60 },
+      { min: 14, max: 27, hits: 60, total: 100, percent: 60 },
+      { min: 17, max: 26, hits: 60, total: 100, percent: 60 },
+      { min: 20, max: 28, hits: 60, total: 100, percent: 60 },
+      { min: 24, max: 31, hits: 61, total: 100, percent: 61 },
+      { min: 4, max: 12, hits: 60, total: 100, percent: 60 },
     ]
   );
   assert.equal(pools.length, 7);
@@ -193,29 +210,31 @@ test("SSQ derives 60% ranges from the latest 20 and fills their intervals", () =
 test("SSQ draws six reds and one blue, formats correctly", () => {
   const pools = core.buildPools(
     core.selectLatestDraws(ssqRows.slice().reverse(), 20, SSQ),
-    SSQ
+    SSQ,
+    ssqHistory
   );
   const ticket = core.pickTicket(pools, (length) => length - 1, SSQ);
-  assert.deepEqual(ticket.front, [7, 11, 20, 21, 25, 33]);
-  assert.deepEqual(ticket.back, [10]);
-  assert.equal(core.formatTicket(ticket), "07 11 20 21 25 33   10");
+  assert.deepEqual(ticket.front, [10, 18, 26, 27, 28, 31]);
+  assert.deepEqual(ticket.back, [12]);
+  assert.equal(core.formatTicket(ticket), "10 18 26 27 28 31   12");
 });
 
 test("SSQ rejects the whole attempt when red picks collide", () => {
   const pools = core.buildPools(
     core.selectLatestDraws(ssqRows.slice().reverse(), 20, SSQ),
-    SSQ
+    SSQ,
+    ssqHistory
   );
   const choices = [
-    4, 0, 0, 0, 0, 0, 0, // first attempt: P1 and P2 both pick 6
-    0, 0, 0, 0, 0, 0, 0, // second attempt: 02 06 11 14 18 30 + 01
+    4, 0, 0, 0, 0, 0, 0, // first attempt: P1 and P2 both pick 7
+    0, 0, 0, 0, 0, 0, 0, // second attempt: 03 07 14 17 20 24 + 04
   ];
   let index = 0;
   const ticket = core.pickTicket(pools, () => choices[index++], SSQ);
   assert.equal(index, 14);
-  assert.deepEqual(ticket.front, [2, 6, 11, 14, 18, 30]);
-  assert.deepEqual(ticket.back, [1]);
-  assert.equal(core.formatTicket(ticket), "02 06 11 14 18 30   01");
+  assert.deepEqual(ticket.front, [3, 7, 14, 17, 20, 24]);
+  assert.deepEqual(ticket.back, [4]);
+  assert.equal(core.formatTicket(ticket), "03 07 14 17 20 24   04");
 });
 
 test("both games: 500 random draws are valid and match the requested format", () => {
@@ -223,9 +242,11 @@ test("both games: 500 random draws are valid and match the requested format", ()
     [DLT, fromOfficialDlt(dltRows)],
     [SSQ, ssqRows.slice().reverse()],
   ]) {
+    const history = game === DLT ? dltHistory : ssqHistory;
     const pools = core.buildPools(
       core.selectLatestDraws(rows, 20, game),
-      game
+      game,
+      history
     );
     for (let i = 0; i < 500; i += 1) {
       const ticket = core.pickTicket(pools, core.secureRandomIndex, game);
