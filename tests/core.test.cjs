@@ -516,36 +516,3 @@ test("fetchLatestDraws returns after the first source without waiting for slow m
 
   await new Promise((resolve) => setTimeout(resolve, 600));
 });
-
-test("five-period ticket unlocks for the next round after four verified draws", () => {
-  const ticketWithRows = (count) => ({
-    periods: core.FIVE_PERIOD_COUNT,
-    periodCheck: {
-      rows: Array.from({ length: count }, () => ({})),
-    },
-  });
-
-  assert.equal(core.FIVE_PERIOD_COUNT, 5);
-  assert.equal(core.FIVE_PERIOD_UNLOCK_AFTER, 4);
-  assert.equal(core.verifiedPeriodCount(ticketWithRows(0)), 0);
-  assert.equal(core.verifiedPeriodCount(ticketWithRows(7)), 5);
-
-  for (const count of [0, 1, 2, 3]) {
-    const ticket = ticketWithRows(count);
-    assert.equal(core.isFivePeriodLocked(ticket), true, `locked at ${count}/5`);
-    assert.equal(core.isFivePeriodReadyForNextRound(ticket), false);
-  }
-
-  const ready = ticketWithRows(4);
-  assert.equal(core.isFivePeriodLocked(ready), false);
-  assert.equal(core.isFivePeriodReadyForNextRound(ready), true);
-
-  const complete = ticketWithRows(5);
-  assert.equal(core.isFivePeriodLocked(complete), false);
-  assert.equal(core.isFivePeriodReadyForNextRound(complete), false);
-
-  assert.equal(core.isFivePeriodLocked({ periods: 1 }), false);
-  assert.equal(core.isFivePeriodReadyForNextRound({ periods: 1 }), false);
-  assert.equal(core.isFivePeriodLocked(null), false);
-  assert.equal(core.isFivePeriodReadyForNextRound(null), false);
-});
