@@ -5,7 +5,9 @@
   const GAME_IDS = ["dlt", "ssq"];
   const STORAGE_KEY = "lottery-last-results-v1";
   const PREFERENCES_KEY = "lottery-preferences-v1";
-  const FIVE_PERIOD_COUNT = 5;
+  const ARCHIVE_KEY = "lottery-previous-five-v1";
+  const FIVE_PERIOD_COUNT = core.FIVE_PERIOD_COUNT;
+  const FIVE_PERIOD_UNLOCK_AFTER = core.FIVE_PERIOD_UNLOCK_AFTER;
   const numberEl = document.getElementById("number");
   const statusEl = document.getElementById("status");
   const redrawButton = document.getElementById("redraw");
@@ -31,11 +33,22 @@
   const verifyMulti = document.getElementById("verify-multi");
   const verifyMultiSummary = document.getElementById("verify-multi-summary");
   const verifyPeriods = document.getElementById("verify-periods");
+  const previousTicketEl = document.getElementById("previous-ticket");
+  const previousProgressEl = document.getElementById("previous-progress");
+  const previousNumberEl = document.getElementById("previous-number");
+  const previousNoteEl = document.getElementById("previous-note");
+  const previousDetailsEl = document.getElementById("previous-details");
+  const previousPeriodsEl = document.getElementById("previous-periods");
+  const nextRoundDialog = document.getElementById("next-round-dialog");
+  const nextRoundCancel = document.getElementById("next-round-cancel");
+  const nextRoundConfirm = document.getElementById("next-round-confirm");
 
   let inFlight = false;
   let currentGameId = readInitialGame();
   let savedResults = readStoredResults();
+  let archivedResults = readArchivedResults();
   let preferences = readPreferences();
+  let nextRoundResolver = null;
 
   function readInitialGame() {
     const fromQuery = new URLSearchParams(window.location.search).get("game");
@@ -94,6 +107,27 @@
     }
   }
 
+  function readArchivedResults() {
+    try {
+      const raw = window.localStorage.getItem(ARCHIVE_KEY);
+      if (!raw) return {};
+      const parsed = JSON.parse(raw);
+      return parsed && typeof parsed === "object" && !Array.isArray(parsed)
+        ? parsed
+        : {};
+    } catch (error) {
+      return {};
+    }
+  }
+
+  function persistArchivedResults() {
+    try {
+      window.localStorage.setItem(ARCHIVE_KEY, JSON.stringify(archivedResults));
+    } catch (error) {
+      // Keep the in-memory copy working if storage is unavailable or full.
+    }
+  }
+
   function isUsableSavedResult(saved, game) {
     if (!saved || saved.ticketMode === "uniform") return false;
     const hasTicketAndPools = (
@@ -131,6 +165,31 @@
     };
   }
 
+  function isUsableArchivedResult(archived, game) {
+    return Boolean(
+      archived &&
+        archived.periods === FIVE_PERIOD_COUNT &&
+        archived.startAfter &&
+        archived.ticket &&
+        Array.isArray(archived.ticket.front) &&
+        Array.isArray(archived.ticket.back) &&
+        archived.ticket.front.length === game.frontCount &&
+        archived.ticket.back.length === game.backCount
+    );
+  }
+
+  function getArchivedResult(gameId) {
+    const game = core.GAMES[gameId];
+    const archived = archivedResults[gameId];
+    if (!isUsableArchivedResult(archived, game)) return null;
+    return { ...archived, game };
+  }
+
+  function archivedRows(archived) {
+    const rows = archived && archived.periodCheck && archived.periodCheck.rows;
+    return Array.isArray(rows) ? rows.slice(0, FIVE_PERIOD_COUNT) : [];
+  }
+
   function hasDynamicRangeRule(result) {
     if (result.dynamicRanges) return true;
     const snapshot = result.ruleSnapshot;
@@ -155,16 +214,15 @@
   }
 
   function verifiedPeriodCount(result) {
-    const rows = result && result.periodCheck && result.periodCheck.rows;
-    return Array.isArray(rows) ? Math.min(rows.length, FIVE_PERIOD_COUNT) : 0;
+    return core.verifiedPeriodCount(result);
   }
 
-  function isFivePeriodInProgress(result) {
-    return Boolean(
-      result &&
-        result.periods === FIVE_PERIOD_COUNT &&
-        verifiedPeriodCount(result) < FIVE_PERIOD_COUNT
-    );
+  function isFivePeriodLocked(result) {
+    return core.isFivePeriodLocked(result);
+  }
+
+  function isFivePeriodReadyForNextRound(result) {
+    return core.isFivePeriodReadyForNextRound(result);
   }
 
   function ticketStatusText(result, prefix) {
@@ -175,7 +233,9 @@
       const progress =
         checked >= FIVE_PERIOD_COUNT
           ? "5期票已结束"
-          : `5期票 · 已开奖 ${checked}/${FIVE_PERIOD_COUNT}`;
+          : checked === FIVE_PERIOD_UNLOCK_AFTER
+            ? `5期票 · 已开奖 ${checked}/${FIVE_PERIOD_COUNT} · 可开始下一轮`
+            : `5期票 · 已开奖 ${checked}/${FIVE_PERIOD_COUNT}`;
       const baseline =
         result.startAfter && result.startAfter.issue
           ? result.startAfter.issue
@@ -275,11 +335,11 @@
 
   function setActivity(kind) {
     const busy = Boolean(kind);
-    const fivePeriodActive = isFivePeriodInProgress(
-      getSavedResult(currentGameId)
-    );
+    const saved = getSavedResult(currentGameId);
+    const fivePeriodLocked = isFivePeriodLocked(saved);
+    const nextRoundReady = isFivePeriodReadyForNextRound(saved);
     inFlight = busy;
-    redrawButton.disabled = busy || fivePeriodActive;
+    redrawButton.disabled = busy || fivePeriodLocked;
     fivePeriodsInput.disabled = busy;
     tabs.forEach((tab) => {
       tab.disabled = busy;
@@ -287,16 +347,20 @@
     redrawButton.textContent =
       kind === "draw"
         ? "读取中…"
-        : fivePeriodActive
+        : fivePeriodLocked
           ? "5期票进行中"
-          : "再抽一注";
+          : nextRoundReady
+            ? "开始下一轮"
+            : "再抽一注";
     verifyButton.disabled = busy || !getSavedResult(currentGameId);
     verifyButton.textContent = kind === "verify" ? "验奖中…" : "验奖";
     numberEl.setAttribute("aria-busy", String(kind === "draw"));
     if (hintEl) {
-      hintEl.textContent = fivePeriodActive
-        ? "5期票进行中：开奖后点「验奖」核验，5期结束后才能再抽一注。"
-        : "点「再抽一注」才会换号；「验奖」不会改变当前号码。选项对下一次生成生效。";
+      hintEl.textContent = fivePeriodLocked
+        ? "5期票进行中：开奖后点「验奖」更新进度；已开奖 4 期即可开始下一轮，旧票会保留。"
+        : nextRoundReady
+          ? "第 4 期已开奖：点「开始下一轮」生成新号码，上一张票会保留，可继续验奖。"
+          : "点「再抽一注」才会换号；「验奖」不会改变当前号码。选项对下一次生成生效。";
     }
   }
 
@@ -797,6 +861,37 @@
     }
   }
 
+  function buildPeriodItem(row, index, game) {
+    const item = document.createElement("li");
+    item.className = "period-item" + (row.outcome.isWinner ? " is-win" : "");
+
+    const head = document.createElement("div");
+    head.className = "period-item-head";
+    const title = document.createElement("span");
+    title.className = "period-item-title";
+    title.textContent =
+      `第 ${index + 1}/${FIVE_PERIOD_COUNT} 期 · 第 ${row.draw.issue} 期`;
+    const verdict = document.createElement("span");
+    verdict.className = "period-item-verdict";
+    verdict.textContent = row.outcome.isWinner
+      ? row.outcome.prizeLabel
+      : "未中奖";
+    head.append(title, verdict);
+
+    const meta = document.createElement("p");
+    meta.className = "period-item-meta";
+    meta.textContent =
+      `${row.draw.date} · 命中 ${game.frontLabel} ${row.outcome.frontHits} 个，` +
+      `${game.backLabel} ${row.outcome.backHits} 个`;
+
+    const numbers = document.createElement("p");
+    numbers.className = "period-item-numbers";
+    numbers.textContent = "开奖号码：" + core.formatTicket(row.draw);
+
+    item.append(head, meta, numbers);
+    return item;
+  }
+
   function showMultiVerificationResult(saved, rows) {
     const game = saved.game;
     const winCount = rows.filter((row) => row.outcome.isWinner).length;
@@ -814,39 +909,62 @@
         : `起买前已开出第 ${saved.startAfter.issue} 期，目前还没有新一期开奖。`;
     verifyPeriods.replaceChildren();
     rows.forEach((row, index) => {
-      const item = document.createElement("li");
-      item.className =
-        "period-item" + (row.outcome.isWinner ? " is-win" : "");
-
-      const head = document.createElement("div");
-      head.className = "period-item-head";
-      const title = document.createElement("span");
-      title.className = "period-item-title";
-      title.textContent =
-        `第 ${index + 1}/${FIVE_PERIOD_COUNT} 期 · 第 ${row.draw.issue} 期`;
-      const verdict = document.createElement("span");
-      verdict.className = "period-item-verdict";
-      verdict.textContent = row.outcome.isWinner
-        ? row.outcome.prizeLabel
-        : "未中奖";
-      head.append(title, verdict);
-
-      const meta = document.createElement("p");
-      meta.className = "period-item-meta";
-      meta.textContent =
-        `${row.draw.date} · 命中 ${game.frontLabel} ${row.outcome.frontHits} 个，` +
-        `${game.backLabel} ${row.outcome.backHits} 个`;
-
-      const numbers = document.createElement("p");
-      numbers.className = "period-item-numbers";
-      numbers.textContent = "开奖号码：" + core.formatTicket(row.draw);
-
-      item.append(head, meta, numbers);
-      verifyPeriods.appendChild(item);
+      verifyPeriods.appendChild(buildPeriodItem(row, index, game));
     });
+    if (rows.length === FIVE_PERIOD_UNLOCK_AFTER) {
+      verifyMultiSummary.textContent +=
+        " 第 4 期已开奖，现在可以点「开始下一轮」；开始后这张票仍会保留。";
+    }
     verifyNote.classList.remove("is-error");
     verifyNote.textContent =
       "按生成时规则逐期核对，不随之后规则变化；逐期只判断奖级，单注奖金以官方公告为准。";
+  }
+
+  function archiveProgressText(archived) {
+    const rows = archivedRows(archived);
+    const winCount = rows.filter((row) => row.outcome.isWinner).length;
+    if (rows.length >= FIVE_PERIOD_COUNT) {
+      return `已开奖 ${FIVE_PERIOD_COUNT}/${FIVE_PERIOD_COUNT} · 中奖 ${winCount} 期`;
+    }
+    if (rows.length === 0) return "待开奖 · 0/5";
+    return `已开奖 ${rows.length}/${FIVE_PERIOD_COUNT} · 待第 ${
+      rows.length + 1
+    } 期 · 中奖 ${winCount} 期`;
+  }
+
+  function archiveRecord(saved) {
+    return {
+      ticket: saved.ticket,
+      periods: FIVE_PERIOD_COUNT,
+      startAfter: saved.startAfter,
+      periodCheck: saved.periodCheck || null,
+      generatedAt: saved.generatedAt || null,
+      ruleSnapshot: saved.ruleSnapshot || null,
+    };
+  }
+
+  function renderArchivedTicket(options) {
+    if (!previousTicketEl) return;
+    const archived = getArchivedResult(currentGameId);
+    if (!archived) {
+      previousTicketEl.hidden = true;
+      previousDetailsEl.hidden = true;
+      previousPeriodsEl.replaceChildren();
+      return;
+    }
+    const rows = archivedRows(archived);
+    previousTicketEl.hidden = false;
+    previousNumberEl.textContent = core.formatTicket(archived.ticket);
+    previousProgressEl.textContent = archiveProgressText(archived);
+    previousNoteEl.textContent =
+      rows.length >= FIVE_PERIOD_COUNT
+        ? "上一张 5 期票已全部开奖。"
+        : "旧票已保留：点「验奖」会连同这张票一起核验。";
+    previousDetailsEl.hidden = rows.length === 0;
+    previousPeriodsEl.replaceChildren(
+      ...rows.map((row, index) => buildPeriodItem(row, index, archived.game))
+    );
+    if (options && options.expand) previousDetailsEl.open = true;
   }
 
   function showVerificationError(error) {
@@ -877,6 +995,7 @@
 
   function showSavedOrIdle(gameId) {
     hideVerification();
+    renderArchivedTicket();
     const game = core.GAMES[gameId];
     const saved = getSavedResult(gameId);
     if (saved) {
@@ -900,11 +1019,17 @@
     const gameId = currentGameId;
     const game = core.GAMES[gameId];
     const previous = getSavedResult(gameId);
-    if (isFivePeriodInProgress(previous)) {
+    if (isFivePeriodLocked(previous)) {
       statusEl.textContent =
-        "5期票进行中 · 请先点「验奖」核验，5期结束后才能再抽一注";
+        `5期票进行中 · 已核验 ${verifiedPeriodCount(previous)}/` +
+        `${FIVE_PERIOD_COUNT}：开奖后点「验奖」更新进度，已开奖 4 期即可开始下一轮`;
       setActivity("");
       return;
+    }
+    const startsNextRoundEarly = isFivePeriodReadyForNextRound(previous);
+    if (startsNextRoundEarly) {
+      const confirmed = await confirmNextRound();
+      if (!confirmed || inFlight) return;
     }
     const shouldBuyFive = preferences.fivePeriods;
     setActivity("draw");
@@ -934,9 +1059,14 @@
           : null;
       result.periodCheck = null;
       result.generatedAt = new Date().toISOString();
+      if (previous && previous.periods === FIVE_PERIOD_COUNT) {
+        archivedResults[gameId] = archiveRecord(previous);
+        persistArchivedResults();
+      }
       rememberResult(result);
       renderTicket(result);
       renderBasis(result);
+      renderArchivedTicket();
       statusEl.textContent = ticketStatusText(result, "本次生成");
     } catch (error) {
       console.error(error);
@@ -974,6 +1104,24 @@
       .slice(0, FIVE_PERIOD_COUNT);
   }
 
+  function buildPeriodRows(saved, draws, gameId) {
+    return getFivePeriodDraws(saved, draws).map((draw) => ({
+      draw,
+      outcome: core.verifyTicket(saved.ticket, draw, gameId),
+    }));
+  }
+
+  function updateArchivedVerification(gameId, draws) {
+    const archived = getArchivedResult(gameId);
+    if (!archived) return;
+    archivedResults[gameId].periodCheck = {
+      checkedAt: new Date().toISOString(),
+      rows: buildPeriodRows(archived, draws, gameId),
+    };
+    persistArchivedResults();
+    renderArchivedTicket({ expand: true });
+  }
+
   async function verifyCurrentTicket() {
     if (inFlight) return;
     const gameId = currentGameId;
@@ -992,17 +1140,14 @@
           gameId,
           core.RANGE_DRAW_COUNT
         );
-        const validDraws = getFivePeriodDraws(saved, feed.draws);
-        const rows = validDraws.map((draw) => ({
-          draw,
-          outcome: core.verifyTicket(saved.ticket, draw, gameId),
-        }));
+        const rows = buildPeriodRows(saved, feed.draws, gameId);
         savedResults[gameId].periodCheck = {
           checkedAt: new Date().toISOString(),
           rows,
         };
         persistSavedResults();
         showMultiVerificationResult(saved, rows);
+        updateArchivedVerification(gameId, feed.draws);
         const current = getSavedResult(gameId);
         statusEl.classList.remove("is-error");
         statusEl.textContent = ticketStatusText(current, "已核验");
@@ -1023,6 +1168,21 @@
         ? prizeAmounts && prizeAmounts[outcome.prizeLevel]
         : 0;
       showVerificationResult(latest, outcome, game, prizeAmount);
+      if (getArchivedResult(gameId)) {
+        try {
+          const archivedFeed = await core.fetchLatestDraws(
+            gameId,
+            core.RANGE_DRAW_COUNT
+          );
+          updateArchivedVerification(gameId, archivedFeed.draws);
+        } catch (archiveError) {
+          console.error(archiveError);
+          if (previousNoteEl) {
+            previousNoteEl.textContent =
+              "上一张票这次没有核验成功，请稍后再点「验奖」重试。";
+          }
+        }
+      }
     } catch (error) {
       console.error(error);
       showVerificationError(error);
@@ -1040,6 +1200,38 @@
         : "单式 · 一注";
     }
   });
+
+  function confirmNextRound() {
+    if (!nextRoundDialog || typeof nextRoundDialog.showModal !== "function") {
+      return Promise.resolve(
+        window.confirm(
+          "上一张 5 期票还差第 5 期开奖。开始下一轮会生成新号码，旧票会保留为「上一张 5 期票」，仍可继续验奖。"
+        )
+      );
+    }
+    return new Promise((resolve) => {
+      nextRoundResolver = resolve;
+      nextRoundDialog.returnValue = "";
+      nextRoundDialog.showModal();
+    });
+  }
+
+  if (nextRoundDialog) {
+    nextRoundConfirm.addEventListener("click", () => {
+      nextRoundDialog.close("confirm");
+    });
+    nextRoundCancel.addEventListener("click", () => {
+      nextRoundDialog.close("cancel");
+    });
+    nextRoundDialog.addEventListener("click", (event) => {
+      if (event.target === nextRoundDialog) nextRoundDialog.close("cancel");
+    });
+    nextRoundDialog.addEventListener("close", () => {
+      const resolve = nextRoundResolver;
+      nextRoundResolver = null;
+      if (resolve) resolve(nextRoundDialog.returnValue === "confirm");
+    });
+  }
 
   tabs.forEach((tab) => {
     tab.addEventListener("click", () => {

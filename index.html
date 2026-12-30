@@ -112,6 +112,28 @@
             </p>
           </div>
 
+          <section
+            id="previous-ticket"
+            class="previous-ticket"
+            aria-label="上一张 5 期票"
+            hidden
+          >
+            <div class="previous-head">
+              <p class="previous-kicker">上一张 · 5 期票</p>
+              <p id="previous-progress" class="previous-progress"></p>
+            </div>
+            <p id="previous-number" class="previous-number"></p>
+            <p id="previous-note" class="previous-note"></p>
+            <details id="previous-details" class="previous-details" hidden>
+              <summary>查看上一张逐期结果</summary>
+              <ol
+                id="previous-periods"
+                class="verify-periods"
+                aria-label="上一张 5 期票逐期结果"
+              ></ol>
+            </details>
+          </section>
+
           <section id="verify-panel" class="verify-panel" aria-live="polite" hidden>
             <div class="verify-head">
               <p class="verify-kicker">开奖核对</p>
@@ -170,5 +192,36 @@
         </aside>
       </div>
     </main>
+
+    <dialog
+      id="next-round-dialog"
+      class="confirm-dialog"
+      aria-labelledby="next-round-title"
+    >
+      <div class="confirm-card">
+        <p class="confirm-kicker">第 4 期已开奖</p>
+        <h2 id="next-round-title" class="confirm-title">开始下一轮？</h2>
+        <p class="confirm-copy">
+          上一张 5 期票还差第 5 期开奖。开始下一轮会生成一注新号码，旧票会保留在「上一张
+          5 期票」中，仍可继续验奖。
+        </p>
+        <div class="confirm-actions">
+          <button
+            id="next-round-cancel"
+            class="confirm-cancel"
+            type="button"
+          >
+            取消
+          </button>
+          <button
+            id="next-round-confirm"
+            class="confirm-go"
+            type="button"
+          >
+            开始下一轮
+          </button>
+        </div>
+      </div>
+    </dialog>
   </body>
 </html>

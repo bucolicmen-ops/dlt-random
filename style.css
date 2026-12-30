@@ -583,6 +583,82 @@ a:focus-visible {
   line-height: 1.6;
 }
 
+/* Previous five-period ticket */
+
+.previous-ticket {
+  margin: 17px 0 0;
+  padding: 14px 18px 15px;
+  border: 1px dashed var(--line-strong);
+  border-radius: 20px;
+  background: rgba(255, 253, 247, 0.52);
+}
+
+.previous-ticket[hidden] {
+  display: none;
+}
+
+.previous-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+
+.previous-kicker {
+  margin: 0;
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+}
+
+.previous-progress {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.previous-number {
+  margin: 7px 0 0;
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: clamp(16px, 4.6vw, 21px);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.previous-note {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 11.5px;
+  line-height: 1.55;
+}
+
+.previous-details {
+  margin-top: 8px;
+}
+
+.previous-details[hidden] {
+  display: none;
+}
+
+.previous-details summary {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.6;
+  cursor: pointer;
+}
+
+.previous-details .verify-periods {
+  margin-top: 8px;
+}
+
 /* Verification */
 
 .verify-panel {
@@ -1044,6 +1120,95 @@ footer {
   color: var(--text);
   font-family: var(--mono);
   font-size: 12px;
+}
+
+.confirm-dialog {
+  width: min(440px, calc(100% - 32px));
+  max-width: none;
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: 24px;
+  color: var(--text);
+  background: var(--paper);
+  box-shadow: 0 30px 70px rgba(24, 39, 28, 0.24);
+}
+
+.confirm-dialog::backdrop {
+  background: rgba(16, 27, 20, 0.45);
+  backdrop-filter: blur(2px);
+}
+
+.confirm-card {
+  padding: 22px;
+}
+
+.confirm-kicker {
+  margin: 0;
+  color: var(--highlight);
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+}
+
+.confirm-title {
+  margin: 5px 0 0;
+  font-family: var(--display);
+  font-size: 27px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.confirm-copy {
+  margin: 11px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.confirm-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.confirm-cancel,
+.confirm-go {
+  flex: 1 1 0;
+  min-height: 48px;
+  border-radius: 14px;
+  appearance: none;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.confirm-cancel {
+  border: 1px solid var(--line-strong);
+  color: var(--text);
+  background: transparent;
+}
+
+.confirm-go {
+  border: 0;
+  color: #fffaf0;
+  background: var(--accent);
+}
+
+.confirm-cancel:hover {
+  background: rgba(29, 74, 54, 0.06);
+}
+
+.confirm-go:hover {
+  background: var(--accent-hover);
+}
+
+.confirm-cancel:focus-visible,
+.confirm-go:focus-visible {
+  outline: 3px solid rgba(29, 74, 54, 0.45);
+  outline-offset: 3px;
 }
 
 @media (hover: hover) and (pointer: fine) {

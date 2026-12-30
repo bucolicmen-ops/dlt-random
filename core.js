@@ -9,6 +9,8 @@
   const RANGE_DRAW_COUNT = 100;
   const RULE_VERSION = "2026-12-29.1";
   const MIRROR_GRACE_MS = 1200;
+  const FIVE_PERIOD_COUNT = 5;
+  const FIVE_PERIOD_UNLOCK_AFTER = 4;
   const PRIZE_NAMES = [
     "一等奖",
     "二等奖",
@@ -581,6 +583,30 @@
     };
   }
 
+  // A five-period ticket is bought for all five draws upfront. Once the first
+  // four draws have been verified, the fifth is already paid for, so a new
+  // round may begin before that last draw happens.
+  function verifiedPeriodCount(result) {
+    const rows = result && result.periodCheck && result.periodCheck.rows;
+    return Array.isArray(rows) ? Math.min(rows.length, FIVE_PERIOD_COUNT) : 0;
+  }
+
+  function isFivePeriodLocked(result) {
+    return Boolean(
+      result &&
+        result.periods === FIVE_PERIOD_COUNT &&
+        verifiedPeriodCount(result) < FIVE_PERIOD_UNLOCK_AFTER
+    );
+  }
+
+  function isFivePeriodReadyForNextRound(result) {
+    return Boolean(
+      result &&
+        result.periods === FIVE_PERIOD_COUNT &&
+        verifiedPeriodCount(result) === FIVE_PERIOD_UNLOCK_AFTER
+    );
+  }
+
   function requestJsonp(url, timeoutMs = 12000) {
     return new Promise((resolve, reject) => {
       if (typeof document === "undefined") {
@@ -932,6 +958,8 @@
     DRAW_COUNT,
     RANGE_DRAW_COUNT,
     RULE_VERSION,
+    FIVE_PERIOD_COUNT,
+    FIVE_PERIOD_UNLOCK_AFTER,
     GAMES,
     getRuleSnapshot,
     normalizeDraw,
@@ -943,6 +971,9 @@
     dltPrize,
     ssqPrize,
     verifyTicket,
+    verifiedPeriodCount,
+    isFivePeriodLocked,
+    isFivePeriodReadyForNextRound,
     parseSinaList,
     parseSinaLatestList,
     readSinaPrizeAmounts,
